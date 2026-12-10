@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { toChunks } from "./chunk.js";
+import { folderUrl } from "./extract.js";
 import { runExtract } from "./run-extract.js";
 import type { FileKind } from "./types.js";
 
@@ -39,6 +40,10 @@ describe("real files", { timeout: 30_000 }, () => {
   it("counts the pages it could not read", async () => {
     const { emptyPages } = await runExtract(fixture("mixed.pdf"), "pdf");
     expect(emptyPages).toBe(1);
+  });
+
+  it("ends folder paths the way pdf.js needs, on Windows too", () => {
+    expect(folderUrl("a", "cmaps").endsWith("/")).toBe(true);
   });
 
   it("gives up on a file that takes too long", async () => {

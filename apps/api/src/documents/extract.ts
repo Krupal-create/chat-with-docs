@@ -30,6 +30,9 @@ const clean = (text: string) =>
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 
+/** pdf.js wants a "/" at the end, even on Windows. */
+export const folderUrl = (...parts: string[]) => `${path.join(...parts)}/`;
+
 async function readPdf(data: Buffer): Promise<Extracted> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const folder = path.dirname(
@@ -37,9 +40,9 @@ async function readPdf(data: Buffer): Promise<Extracted> {
   );
   const task = pdfjs.getDocument({
     data: new Uint8Array(data),
-    cMapUrl: path.join(folder, "cmaps") + path.sep,
+    cMapUrl: folderUrl(folder, "cmaps"),
     cMapPacked: true,
-    standardFontDataUrl: path.join(folder, "standard_fonts") + path.sep,
+    standardFontDataUrl: folderUrl(folder, "standard_fonts"),
     disableFontFace: true,
     verbosity: 0,
   });

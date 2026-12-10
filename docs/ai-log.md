@@ -51,3 +51,7 @@ Real cases only: what the AI said, what was true, and how it was caught.
    realistic PDF: the row said only "Basic, days, 10,000". Caught by making
    awkward test files on purpose (wrapped cells, sideways pages, tables over
    several pages) and reading the output. Those files are now tests.
+4. **Uploads failed on Windows only.** The AI built a folder path that ends in
+   `\` on Windows, but pdf.js requires `/`. All tests passed, because they ran on
+   Linux. Caught by the first real upload on a Windows computer. The error shown
+   also blamed the file; it now says the problem is ours, and logs the cause.

@@ -44,8 +44,9 @@ function runChild(
     }, timeLimit);
     proc.once("message", (result: ChildResult) => {
       if ("ok" in result) resolve(result.ok);
-      else
-        reject(new FileError(result.problem ?? "This file could not be read."));
+      else if ("problem" in result) reject(new FileError(result.problem));
+      // Our fault, not the file's: it is logged and tried again.
+      else reject(new Error(`Reading a file failed: ${result.bug}`));
     });
     proc.once("error", reject);
     proc.once("exit", () => {
@@ -69,6 +70,8 @@ export async function runExtract(
     await fs.writeFile(file, data);
     return await runChild(file, kind, timeLimit);
   } finally {
-    await fs.rm(folder, { recursive: true, force: true, maxRetries: 3 });
+    await fs
+      .rm(folder, { recursive: true, force: true, maxRetries: 5 })
+      .catch(() => {});
   }
 }
