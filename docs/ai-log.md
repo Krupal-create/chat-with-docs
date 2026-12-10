@@ -26,6 +26,9 @@ Copied as typed.
 Claude would not copy that site, and built an original 3D page instead. The
 tenancy agreement shown on it is invented.
 
+9. "no need that 1 image section and keep only create account section and on
+   click of create account let the sign up form come sliding from right"
+
 ## Where the AI was wrong
 
 Real cases only: what the AI said, what was true, and how it was caught.
