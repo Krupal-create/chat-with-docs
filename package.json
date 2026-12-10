@@ -10,10 +10,11 @@
   },
   "scripts": {
     "prepare": "node scripts/setup-hooks.mjs",
+    "setup": "node scripts/setup.mjs",
     "dev": "concurrently -k -n api,web -c blue,green \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
     "build": "npm run build --workspaces",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test -w apps/api",
+    "test": "node --test scripts/setup-lib.test.mjs && npm test -w apps/api",
     "check": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
