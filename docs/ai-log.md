@@ -40,6 +40,14 @@ tenancy agreement shown on it is invented.
 
 16. "now next" (testing the live site)
 
+17. "use this as logo and hover effect what i gave keep it only for create account
+    for rest all use suitable colors hover and on click of sign in when i am in
+    create acc it should not suddenly switch use smooth animation no need
+    autocomplete for both input box and i need show passowrd and hide password
+    eye icon standard and instead of top header make it left sidebar nav with
+    smooth hovering and on chnage smoooth sliding highlight in document delete
+    warning should come as popup not below"
+
 ## Where the AI was wrong
 
 Real cases only: what the AI said, what was true, and how it was caught.
