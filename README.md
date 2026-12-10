@@ -81,10 +81,10 @@ ASK     Next.js -> Express -> search this user's latest documents only
 | My documents are private | Row Level Security in the database, and searches run as the signed-in user |
 | No answers from the old version | Only the latest version is searched, from the moment it is uploaded |
 | Long PDFs full of tables | Read in the background; every piece of a table keeps its headers |
-| Documents written by other people | Document text is never followed as instructions; answers are plain text; files open in a separate process |
+| Documents written by other people | Text that gives orders to an AI is removed in code before the AI sees it, and the person is warned; answers are plain text; files open in a separate process |
 | Deleted means gone | Removes the file, its text, and every answer that quoted it |
 
-144 automated tests cover this, including the privacy rules on a real Postgres.
+168 automated tests cover this, including the privacy rules on a real Postgres.
 The live site was also tested by hand with files made to trip it up. The tests
 use a stand-in for the AI, so they don't measure how often it answers well.
 
@@ -103,6 +103,9 @@ use a stand-in for the AI, so they don't measure how often it answers well.
   sentence is there too, and asks a second model whether the passage really
   supports it. A sentence that fails is dropped. The cost is slower answers, and
   sometimes refusing a question the documents do answer.
+- **Passages that give orders to an AI are left out completely.** Telling the AI
+  to ignore them was not enough: in live testing it repeated what they said. The
+  cost is losing real facts in the same passage, and the person is told so.
 - **No word-by-word streaming.** Streaming would show sentences before they are
   checked. The cost is a wait of a few seconds.
 - **Follow-up questions use earlier questions, never earlier answers.** An
@@ -154,9 +157,10 @@ use a stand-in for the AI, so they don't measure how often it answers well.
 ## Biggest risks
 
 1. **Misread tables** can produce a wrong answer with a convincing citation.
-2. **Prompt injection.** Instructions hidden in a document can be reduced, but
-   not fully prevented. A document can also simply state something false, and
-   the app will quote it.
+2. **Prompt injection.** Our filter catches the usual wording in English, and a
+   second model looks for the rest, but new wording can get past both. A
+   document can also simply state something false, in text too faint to see,
+   and the app will quote it.
 3. **Rate limits.** The free Groq plan is shared by all users, so a few busy
    users can slow everyone down.
 4. **Outside providers.** Document passages are sent to Groq to write answers.
