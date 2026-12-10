@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
+import { Popup } from "@/components/popup";
 import {
   deleteDocument,
   listDocuments,
@@ -275,39 +276,49 @@ function Row({
           />
           <Button
             label="Delete"
-            look="outline"
+            look="dangerOutline"
             className="min-h-11 px-4"
             aria-label={`Delete ${doc.title}`}
-            aria-expanded={confirming}
-            onClick={() => setConfirming(!confirming)}
+            aria-haspopup="dialog"
+            onClick={() => setConfirming(true)}
           />
         </div>
       </div>
       {confirming && (
-        <div className="mt-4 rounded-2xl bg-edge/40 p-5">
-          <p>
-            Delete this document and every answer that used it? This can’t be
-            undone.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Button
-              label={deleting ? "Deleting…" : "Delete for good"}
-              disabled={deleting}
-              className="min-h-11 px-5"
-              onClick={async () => {
-                setDeleting(true);
-                await onDelete();
-                setDeleting(false);
-              }}
-            />
-            <Button
-              label="Keep it"
-              look="outline"
-              className="min-h-11 px-5"
-              onClick={() => setConfirming(false)}
-            />
-          </div>
-        </div>
+        <Popup
+          title={`Delete ${doc.title}?`}
+          onClose={() => setConfirming(false)}
+        >
+          {(close) => (
+            <>
+              <p className="mt-3 text-dusk">
+                Every answer that used it will be deleted too. This can’t be
+                undone.
+              </p>
+              <div className="mt-7 flex flex-wrap justify-end gap-3">
+                <Button
+                  label="Keep it"
+                  look="outline"
+                  className="min-h-11 px-5"
+                  autoFocus
+                  onClick={close}
+                />
+                <Button
+                  label={deleting ? "Deleting…" : "Delete for good"}
+                  look="danger"
+                  disabled={deleting}
+                  className="min-h-11 px-5"
+                  onClick={async () => {
+                    setDeleting(true);
+                    await onDelete();
+                    setDeleting(false);
+                    close();
+                  }}
+                />
+              </div>
+            </>
+          )}
+        </Popup>
       )}
     </li>
   );

@@ -2,12 +2,10 @@
 
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/button";
 import { Chat } from "@/components/chat";
 import { Documents } from "@/components/documents";
+import { Sidebar, type View } from "@/components/sidebar";
 import { listDocuments } from "@/lib/api";
-
-type View = "chat" | "documents";
 
 export function Workspace({
   supabase,
@@ -17,6 +15,7 @@ export function Workspace({
   session: Session;
 }) {
   const [view, setView] = useState<View | null>(null);
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const [slow, setSlow] = useState(false);
   const token = session.access_token;
 
@@ -41,37 +40,26 @@ export function Workspace({
   }, [token, view]);
 
   return (
-    <div className="flex min-h-svh flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-edge px-5 py-3 sm:px-6">
-        <nav className="flex gap-1" aria-label="Main">
-          {(["chat", "documents"] as const).map((name) => (
-            <button
-              key={name}
-              aria-current={view === name ? "page" : undefined}
-              className="min-h-11 cursor-pointer rounded-full px-4 font-semibold text-dusk transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-signal aria-[current]:bg-edge/60 aria-[current]:text-white"
-              onClick={() => setView(name)}
-            >
-              {name === "chat" ? "Chat" : "Documents"}
-            </button>
-          ))}
-        </nav>
-        <div className="flex min-w-0 items-center gap-4 text-sm">
-          <span className="truncate text-dusk max-sm:hidden">
-            {session.user.email}
-          </span>
-          <Button
-            label="Sign out"
-            className="min-h-11 shrink-0 px-5"
-            // "local" signs out this browser even when Supabase is unreachable.
-            onClick={() => supabase.auth.signOut({ scope: "local" })}
+    <div className="flex min-h-svh flex-col lg:flex-row">
+      <Sidebar
+        view={view}
+        onChange={setView}
+        email={session.user.email ?? ""}
+        // "local" signs out this browser even when Supabase is unreachable.
+        onSignOut={() => void supabase.auth.signOut({ scope: "local" })}
+        slot={setSlot}
+      />
+      {view === "chat" && (
+        <div className="arrive flex min-w-0 flex-1 flex-col">
+          <Chat
+            token={token}
+            slot={slot}
+            onAddDocuments={() => setView("documents")}
           />
         </div>
-      </header>
-      {view === "chat" && (
-        <Chat token={token} onAddDocuments={() => setView("documents")} />
       )}
       {view === "documents" && (
-        <main className="mx-auto w-full max-w-3xl px-6 py-12">
+        <main className="arrive mx-auto w-full max-w-3xl min-w-0 px-6 py-12">
           <Documents token={token} />
         </main>
       )}

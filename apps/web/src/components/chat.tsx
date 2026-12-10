@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnswerText } from "@/components/answer";
 import { Button } from "@/components/button";
 import {
@@ -16,9 +17,12 @@ const LONGEST = 1000;
 
 export function Chat({
   token,
+  slot,
   onAddDocuments,
 }: {
   token: string;
+  /** The place in the sidebar for past chats. */
+  slot: HTMLElement | null;
   onAddDocuments: () => void;
 }) {
   const [chats, setChats] = useState<ChatSummary[]>([]);
@@ -108,25 +112,20 @@ export function Chat({
   const empty = messages.length === 0 && !asking && !current;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-x-10 px-5 sm:px-6 lg:flex-row">
-      <aside className="pt-6 lg:sticky lg:top-0 lg:max-h-svh lg:w-60 lg:shrink-0 lg:self-start lg:overflow-y-auto lg:py-10">
-        <Button
-          label="New chat"
-          look="outline"
-          className="min-h-11 px-5"
-          onClick={startNew}
-        />
-        {chats.length > 0 && (
+    <>
+      {slot &&
+        createPortal(
           <PastChats
             chats={chats}
             current={current}
+            onNew={startNew}
             onOpen={open}
             onDelete={remove}
-          />
+          />,
+          slot,
         )}
-      </aside>
 
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="flex min-w-0 flex-1 flex-col px-5 sm:px-6">
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 py-10">
           {empty && (
             <div className="my-auto py-10">
@@ -212,7 +211,7 @@ export function Chat({
           </div>
         </form>
       </main>
-    </div>
+    </>
   );
 }
 
@@ -227,39 +226,62 @@ function Question({ text }: { text: string }) {
 function PastChats({
   chats,
   current,
+  onNew,
   onOpen,
   onDelete,
 }: {
   chats: ChatSummary[];
   current: string | null;
+  onNew: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
+  // Open on a computer. On a phone it would cover the chat.
+  const [shown, setShown] = useState(
+    () => matchMedia("(min-width: 1024px)").matches,
+  );
   return (
-    <details className="mt-4">
-      <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-semibold text-dusk hover:text-white">
-        Past chats ({chats.length})
-      </summary>
-      <ul className="mt-1 space-y-1">
-        {chats.map((chat) => (
-          <li key={chat.id} className="flex items-center gap-1">
-            <button
-              aria-current={chat.id === current ? "true" : undefined}
-              className="min-h-11 min-w-0 flex-1 cursor-pointer truncate rounded-lg px-3 text-left text-sm text-dusk hover:text-white focus-visible:outline-2 focus-visible:outline-signal aria-[current]:bg-edge/60 aria-[current]:text-white"
-              onClick={() => onOpen(chat.id)}
-            >
-              {chat.title}
-            </button>
-            <button
-              aria-label={`Delete chat: ${chat.title}`}
-              className="min-h-11 shrink-0 cursor-pointer rounded-lg px-2 text-sm text-dusk hover:text-alarm focus-visible:outline-2 focus-visible:outline-signal"
-              onClick={() => onDelete(chat.id)}
-            >
-              Delete
-            </button>
-          </li>
-        ))}
-      </ul>
-    </details>
+    <div className="px-1 pt-2 pb-1 lg:pt-1">
+      <Button
+        label="New chat"
+        look="outline"
+        className="min-h-11 px-5 lg:w-full"
+        onClick={onNew}
+      />
+      {chats.length > 0 && (
+        <details
+          className="mt-3"
+          open={shown}
+          onToggle={(event) => setShown(event.currentTarget.open)}
+        >
+          <summary className="cursor-pointer px-2 py-2.5 text-sm font-semibold text-dusk transition-colors hover:text-white">
+            Past chats ({chats.length})
+          </summary>
+          <ul className="mt-1 space-y-1">
+            {chats.map((chat) => (
+              <li
+                key={chat.id}
+                className={`flex items-center rounded-xl transition-colors duration-200 ${chat.id === current ? "bg-edge/60" : "hover:bg-edge/40"}`}
+              >
+                <button
+                  aria-current={chat.id === current ? "true" : undefined}
+                  className="min-h-11 min-w-0 flex-1 cursor-pointer truncate rounded-xl pl-3 text-left text-sm text-dusk transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-signal aria-[current]:text-white"
+                  onClick={() => onOpen(chat.id)}
+                >
+                  {chat.title}
+                </button>
+                <button
+                  aria-label={`Delete chat: ${chat.title}`}
+                  className="min-h-11 shrink-0 cursor-pointer rounded-xl px-3 text-sm text-dusk transition-colors hover:text-alarm focus-visible:outline-2 focus-visible:outline-signal"
+                  onClick={() => onDelete(chat.id)}
+                >
+                  Delete
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }
