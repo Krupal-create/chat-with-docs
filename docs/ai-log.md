@@ -38,6 +38,8 @@ tenancy agreement shown on it is invented.
 14. "proceeed" (chat with sources)
 15. "now proceed next" (putting it online)
 
+16. "now next" (testing the live site)
+
 ## Where the AI was wrong
 
 Real cases only: what the AI said, what was true, and how it was caught.
@@ -59,3 +61,7 @@ Real cases only: what the AI said, what was true, and how it was caught.
    `\` on Windows, but pdf.js requires `/`. All tests passed, because they ran on
    Linux. Caught by the first real upload on a Windows computer. The error shown
    also blamed the file; it now says the problem is ours, and logs the cause.
+5. **The old file's quote carried the new file's name.** After replacing
+   `lease-v1.pdf` with `lease-v2.pdf`, an old answer quoted the first file but
+   named the second. The AI had used the document's current name everywhere.
+   Caught by testing a replacement on the live site and reading the source.

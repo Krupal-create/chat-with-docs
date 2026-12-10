@@ -30,7 +30,7 @@ Ask before adding or swapping a main technology. No ready-made
 
 1. Run `npm run check`. Don't commit if it fails.
 2. Add tests for product rules 1 to 6 as they are built.
-3. Update `README.md`: the Progress table, and any decision, trade-off or risk.
+3. Update `README.md`: the "What users asked for" table, and any decision, trade-off or risk.
    Never mark something done unless it was tested.
 4. Update `docs/ai-log.md` if the AI got something wrong. Real cases only.
 5. Make one small commit with a clear message, such as

@@ -4,7 +4,10 @@ Sign up, upload your own documents, and ask questions in plain language. Every
 answer shows where it came from. If the documents don't contain the answer, the
 app says so.
 
-> **Status: in progress.** See [Progress](#progress) for what works today.
+**Live: https://chat-with-docs-lilac.vercel.app**
+
+The first visit after a quiet spell takes about a minute, while the free server
+wakes up.
 
 ## How to run it
 
@@ -69,19 +72,21 @@ ASK     Next.js -> Express -> search this user's latest documents only
 | Answers | Groq `openai/gpt-oss-120b` |
 | Hosting | Vercel (web), Render (API) |
 
-## Progress
+## What users asked for
 
-| What users asked for | How we plan to meet it | Status |
-|---|---|---|
-| A wrong answer is worse than no answer | Every sentence needs a quote that our code finds in the document, then a second check; otherwise it is not shown | Built and tested with a stand-in for the AI; not yet tried on real Groq |
-| My documents are private | Row Level Security, and searches run as the signed-in user | Built and tested |
-| No answers from the old version | Search the latest version only | Built; not yet tried on real Supabase |
-| Long PDFs full of tables | Background processing; table rows keep their headers | Built and tested |
-| Documents written by other people | Document text is kept apart from instructions; answers are shown as plain text; files open in a separate process | Built; not yet tried on real Groq |
-| Deleted means gone | Remove the file, chunks, embeddings and answers that quoted it | Built; not yet tried on real Supabase |
+| They said | What the app does |
+|---|---|
+| A wrong answer is worse than no answer | Every sentence needs a quote that our code finds in the document, then a second check. Otherwise it is not shown |
+| I need to see where each answer came from | Shows the file, page and exact words, with a button to open that page |
+| My documents are private | Row Level Security in the database, and searches run as the signed-in user |
+| No answers from the old version | Only the latest version is searched, from the moment it is uploaded |
+| Long PDFs full of tables | Read in the background; every piece of a table keeps its headers |
+| Documents written by other people | Document text is never followed as instructions; answers are plain text; files open in a separate process |
+| Deleted means gone | Removes the file, its text, and every answer that quoted it |
 
-Done so far: chat with sources, uploading and reading files, sign up and sign in, database, project setup, guided Supabase setup, health check, tests,
-pre-commit secret check.
+144 automated tests cover this, including the privacy rules on a real Postgres.
+The live site was also tested by hand with files made to trip it up. The tests
+use a stand-in for the AI, so they don't measure how often it answers well.
 
 ## Decisions and trade-offs
 
@@ -150,10 +155,12 @@ pre-commit secret check.
 
 1. **Misread tables** can produce a wrong answer with a convincing citation.
 2. **Prompt injection.** Instructions hidden in a document can be reduced, but
-   not fully prevented.
+   not fully prevented. A document can also simply state something false, and
+   the app will quote it.
 3. **Rate limits.** The free Groq plan is shared by all users, so a few busy
    users can slow everyone down.
 4. **Outside providers.** Document passages are sent to Groq to write answers.
+   Zero Data Retention is turned on there.
 
 ## AI setup
 
