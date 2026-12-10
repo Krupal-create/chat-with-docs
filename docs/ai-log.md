@@ -34,6 +34,9 @@ tenancy agreement shown on it is invented.
 11. "good but i need same to same button curve"
 12. "now let us proceed with next" (uploading and reading files)
 
+13. "see" (a screenshot of a failed upload)
+14. "proceeed" (chat with sources)
+
 ## Where the AI was wrong
 
 Real cases only: what the AI said, what was true, and how it was caught.

@@ -4,8 +4,7 @@ Sign up, upload your own documents, and ask questions in plain language. Every
 answer shows where it came from. If the documents don't contain the answer, the
 app says so.
 
-> **Status: in progress.** The project setup is done. See [Progress](#progress)
-> for what works today.
+> **Status: in progress.** See [Progress](#progress) for what works today.
 
 ## How to run it
 
@@ -14,6 +13,7 @@ You need Node.js 22.13 or newer.
 ```bash
 npm install
 npm run setup
+npm run setup:chat
 npm run dev
 ```
 
@@ -22,6 +22,9 @@ Open http://localhost:3000. The API runs on http://localhost:4000.
 `npm run setup` asks for three values from a Supabase project (project URL,
 publishable key, secret key), tests them, and writes `apps/api/.env` and
 `apps/web/.env.local`. Both files stay out of Git.
+
+`npm run setup:chat` asks for a free Groq key from https://console.groq.com/keys
+and tests it. Turn on Zero Data Retention in Groq's Data Controls first.
 
 Then, in the Supabase dashboard:
 
@@ -34,14 +37,13 @@ Then, in the Supabase dashboard:
 
 ## How it works
 
-This is the planned design. Progress shows which parts exist.
-
 ```
 UPLOAD  Next.js -> Express -> Supabase Storage -> background job
         -> read pages and tables -> chunks -> embeddings -> pgvector
 
 ASK     Next.js -> Express -> search this user's latest documents only
-        -> Groq answers from those chunks -> check the citations
+        -> Groq drafts sentences, each with a quote
+        -> our code checks the quotes and numbers -> a second model checks them
         -> answer with sources, or "I couldn't find this"
 ```
 
@@ -59,14 +61,14 @@ ASK     Next.js -> Express -> search this user's latest documents only
 
 | What users asked for | How we plan to meet it | Status |
 |---|---|---|
-| A wrong answer is worse than no answer | Cite file, page and passage; refuse when evidence is weak | Not started |
-| My documents are private | Row Level Security, and queries run as the signed-in user | Login and database rules tested |
+| A wrong answer is worse than no answer | Every sentence needs a quote that our code finds in the document, then a second check; otherwise it is not shown | Built and tested with a stand-in for the AI; not yet tried on real Groq |
+| My documents are private | Row Level Security, and searches run as the signed-in user | Built and tested |
 | No answers from the old version | Search the latest version only | Built; not yet tried on real Supabase |
 | Long PDFs full of tables | Background processing; table rows keep their headers | Built and tested |
-| Documents written by other people | Document text is treated as data, never as instructions | Not started |
+| Documents written by other people | Document text is kept apart from instructions; answers are shown as plain text; files open in a separate process | Built; not yet tried on real Groq |
 | Deleted means gone | Remove the file, chunks, embeddings and answers that quoted it | Built; not yet tried on real Supabase |
 
-Done so far: uploading and reading files, sign up and sign in, database, project setup, guided Supabase setup, health check, tests,
+Done so far: chat with sources, uploading and reading files, sign up and sign in, database, project setup, guided Supabase setup, health check, tests,
 pre-commit secret check.
 
 ## Decisions and trade-offs
@@ -79,6 +81,18 @@ pre-commit secret check.
   is a low rate limit.
 - **PDFs are read on our own server.** Groq's token limit is too low for long
   files. The cost is weaker table reading than a model that can see the page.
+- **The AI is not trusted to cite.** It must give a quote for every sentence. Our
+  code looks for that quote in the document, checks that every number in the
+  sentence is there too, and asks a second model whether the passage really
+  supports it. A sentence that fails is dropped. The cost is slower answers, and
+  sometimes refusing a question the documents do answer.
+- **No word-by-word streaming.** Streaming would show sentences before they are
+  checked. The cost is a wait of a few seconds.
+- **Follow-up questions use earlier questions, never earlier answers.** An
+  earlier answer may come from a version that has been replaced. The cost is
+  that a follow-up about something only the answer mentioned can miss.
+- **Old chats keep answers from replaced versions, with a warning.** They are
+  never used for new answers.
 - **Browsers can read their own rows and write nothing.** All writes go through
   Express, so there is one place to check them. The cost is a little more
   backend code.
@@ -113,6 +127,9 @@ pre-commit secret check.
 
 - **Scanned PDFs (OCR).** Bad OCR produces wrong numbers, and a wrong answer is
   worse than none. The app says which files or pages it could not read.
+- **Questions about a whole document,** such as "summarise this". Each answer
+  uses the seven best passages, which is right for finding facts but not for
+  summaries.
 - **Teams and sharing.** Documents are private, and sharing adds risk there.
 
 - **Password reset.** It needs the email provider mentioned above.
