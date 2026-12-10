@@ -91,7 +91,8 @@ type MessageRow = {
     document_versions: {
       is_current: boolean;
       mime_type: string;
-      documents: { id: string; title: string };
+      document_id: string;
+      filename: string;
     };
   }[];
 };
@@ -103,8 +104,9 @@ const toMessage = (row: MessageRow): Message => ({
   sources: row.message_sources
     .map(({ number, page, quote, document_versions: version }) => ({
       number,
-      documentId: version.documents.id,
-      title: version.documents.title,
+      documentId: version.document_id,
+      // The name of the version quoted, not of the one that replaced it.
+      title: version.filename,
       page: version.mime_type === PDF ? page : null,
       quote,
       outdated: !version.is_current,
@@ -192,7 +194,7 @@ export function createBackend(config: Config): Backend {
       const { data, error } = await clientFor(token)
         .from("conversations")
         .select(
-          "messages(id, role, content, message_sources(number, page, quote, document_versions(is_current, mime_type, documents(id, title))))",
+          "messages(id, role, content, message_sources(number, page, quote, document_versions(is_current, mime_type, document_id, filename)))",
         )
         .eq("id", id)
         .order("created_at", { referencedTable: "messages" })
