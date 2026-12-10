@@ -15,6 +15,7 @@ const schema = z.object({
   SUPABASE_SECRET_KEY: optional,
   GROQ_API_KEY: optional,
   GROQ_MODEL: z.string().default("openai/gpt-oss-120b"),
+  GROQ_CHECK_MODEL: z.string().default("openai/gpt-oss-20b"),
 });
 
 export type Config = z.infer<typeof schema>;
