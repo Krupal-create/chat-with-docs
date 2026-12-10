@@ -13,18 +13,16 @@ You need Node.js 22.13 or newer.
 
 ```bash
 npm install
+npm run setup
 npm run dev
 ```
 
 Open http://localhost:3000. The API runs on http://localhost:4000.
 
-API keys are not needed yet. They will be once login is built. Copy the two
-templates and fill them in:
-
-| Copy | To |
-|---|---|
-| `apps/api/.env.example` | `apps/api/.env` |
-| `apps/web/.env.example` | `apps/web/.env.local` |
+`npm run setup` asks for three values from a Supabase project (project URL,
+publishable key, secret key), tests them, and writes `apps/api/.env` and
+`apps/web/.env.local`. Both files stay out of Git. The app starts without them,
+but login will need them once it is built.
 
 `npm run check` runs the type checks, tests and production build.
 
@@ -62,7 +60,8 @@ ASK     Next.js -> Express -> search this user's latest documents only
 | Documents written by other people | Document text is treated as data, never as instructions | Not started |
 | Deleted means gone | Remove the file, chunks, embeddings and answers that quoted it | Not started |
 
-Done so far: project setup, health check, tests, pre-commit secret check.
+Done so far: project setup, guided Supabase setup, health check, tests,
+pre-commit secret check.
 
 ## Decisions and trade-offs
 

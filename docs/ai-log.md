@@ -13,8 +13,18 @@ Copied as typed.
 4. "now i need to setup a project with the given requirement stack and setup a
    git repo. And everytime maintain the commit and the readme and rest
    requirements what they asked in pdf"
+5. "give me a zip full code and then help me connect the supabase step by step
+   i need in detail what to copy where and do what in detail"
 
 ## Where the AI was wrong
 
-Nothing recorded yet. Add real cases as they happen: what the AI said, what was
-actually true, and how it was caught.
+Real cases only: what the AI said, what was true, and how it was caught.
+
+1. **Generated file that "couldn't" appear.** The AI set `agentRules: false` and
+   assumed Next.js would stop creating `AGENTS.md`, without running the app again
+   to check. It still appeared. Caught when `git status` listed the file.
+2. **Setup by hand.** The AI's instructions for filling in `.env` led to a
+   connection string in the URL field, and its test printed the database
+   password on screen. Caught when the error message showed the password. Fix:
+   the password was exposed, so it must be reset; `npm run setup` now checks
+   each value and never prints one; commits with a connection string are blocked.
