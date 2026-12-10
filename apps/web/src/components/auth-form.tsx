@@ -2,11 +2,10 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/button";
 
 const FIELD =
-  "mt-2 block h-12 w-full rounded-lg border border-edge bg-night/70 px-4 text-base text-chalk focus:border-lamp focus:outline-2 focus:outline-lamp";
-const BUTTON =
-  "cursor-pointer rounded-lg bg-lamp font-semibold text-night hover:bg-lamp-bright focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lamp";
+  "mt-2 block h-12 w-full rounded-lg border border-edge bg-night/70 px-4 text-base text-chalk focus:border-signal focus:outline-2 focus:outline-signal";
 const TITLE = "font-display font-semibold tracking-[-0.03em] text-balance";
 
 export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
@@ -87,12 +86,11 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
       >
         <header className="fixed inset-x-0 top-0 z-10 flex items-center justify-between bg-linear-to-b from-night from-40% to-transparent px-5 pt-4 pb-8 sm:px-10 sm:pt-6 sm:pb-12">
           <p className="font-semibold">Chat with your documents</p>
-          <button
-            className="min-h-11 cursor-pointer rounded-lg px-3 font-semibold hover:text-lamp"
+          <Button
+            label="Sign in"
+            className="min-h-11 px-5"
             onClick={() => openForm("sign-in")}
-          >
-            Sign in
-          </button>
+          />
         </header>
 
         <main className="quiet flex min-h-svh flex-col items-center justify-center px-5 py-28 text-center">
@@ -105,12 +103,11 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
             Ask your documents a question. Get the answer, and the page it came
             from.
           </p>
-          <button
-            className={`${BUTTON} mt-9 h-13 px-7 text-lg`}
+          <Button
+            label="Create account"
+            className="mt-9 h-13 px-7 text-lg"
             onClick={() => openForm("sign-up")}
-          >
-            Create account
-          </button>
+          />
         </main>
       </div>
 
@@ -119,12 +116,11 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
           inert={!open}
           className={`absolute inset-y-0 right-0 flex w-full flex-col overflow-y-auto bg-night/90 px-5 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:max-w-2xl sm:bg-transparent sm:bg-linear-to-l sm:from-night sm:from-80% sm:to-transparent sm:pr-12 sm:pl-40 ${open ? "pointer-events-auto" : "translate-x-full"}`}
         >
-          <button
-            className="mt-4 min-h-11 cursor-pointer self-end rounded-lg px-3 font-semibold hover:text-lamp sm:mt-6"
+          <Button
+            label="Back"
+            className="mt-4 min-h-11 self-end px-5 sm:mt-6"
             onClick={() => setOpen(false)}
-          >
-            Back
-          </button>
+          />
           <form onSubmit={submit} className="m-auto w-full max-w-md py-10">
             <h2 className={`${TITLE} text-4xl leading-none sm:text-5xl`}>
               {isNew ? "Create your account" : "Welcome back"}
@@ -166,24 +162,25 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
               {message}
             </p>
 
-            <button
+            <Button
+              label={
+                busy ? "Please wait…" : isNew ? "Create account" : "Sign in"
+              }
               disabled={busy}
-              className={`${BUTTON} mt-6 h-12 w-full disabled:cursor-wait disabled:opacity-60`}
-            >
-              {busy ? "Please wait…" : isNew ? "Create account" : "Sign in"}
-            </button>
+              className="mt-6 h-12 w-full"
+            />
             <p className="mt-5 text-sm text-dusk">
               {isNew ? "Already have an account?" : "New here?"}{" "}
-              <button
+              <Button
+                label={isNew ? "Sign in" : "Create account"}
                 type="button"
-                className="min-h-11 cursor-pointer font-medium text-lamp underline underline-offset-4"
+                look="link"
+                className="min-h-11 text-chalk"
                 onClick={() => {
                   setMode(isNew ? "sign-in" : "sign-up");
                   setMessage("");
                 }}
-              >
-                {isNew ? "Sign in" : "Create account"}
-              </button>
+              />
             </p>
           </form>
         </div>

@@ -4,13 +4,12 @@
   --font-sans: "Hanken Grotesk Variable", system-ui, sans-serif;
   --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
 
-  /* A dark room, and one warm lamp. */
+  /* A dark room, and one bright signal for everything you can click. */
   --color-night: #140d20;
   --color-chalk: #f6f0fb;
   --color-dusk: #bcb0cc;
   --color-edge: #4a3d5c;
-  --color-lamp: #ffc27a;
-  --color-lamp-bright: #ffd49f;
+  --color-signal: #126bf4;
   --color-alarm: #ffa79b;
 }
 
