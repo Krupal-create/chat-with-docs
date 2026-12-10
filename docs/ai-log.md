@@ -31,6 +31,9 @@ tenancy agreement shown on it is invented.
 10. "see the button color use that same to same color and hovering effect
     everywhere and on focus for border use same color"
 
+11. "good but i need same to same button curve"
+12. "now let us proceed with next" (uploading and reading files)
+
 ## Where the AI was wrong
 
 Real cases only: what the AI said, what was true, and how it was caught.
@@ -43,3 +46,8 @@ Real cases only: what the AI said, what was true, and how it was caught.
    password on screen. Caught when the error message showed the password. Fix:
    the password was exposed, so it must be reset; `npm run setup` now checks
    each value and never prints one; commits with a connection string are blocked.
+3. **Table reading that only worked on easy tables.** The AI's first version
+   passed its own tests, then split long cells away from their rows on a more
+   realistic PDF: the row said only "Basic, days, 10,000". Caught by making
+   awkward test files on purpose (wrapped cells, sideways pages, tables over
+   several pages) and reading the output. Those files are now tests.

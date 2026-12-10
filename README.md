@@ -50,8 +50,8 @@ ASK     Next.js -> Express -> search this user's latest documents only
 | Frontend | Next.js, Tailwind CSS, TypeScript |
 | Backend | Express, TypeScript |
 | Login, files, database, vectors | Supabase (Auth, Storage, Postgres, pgvector) |
-| Reading PDFs | pdf.js, using text positions to rebuild table rows |
-| Embeddings | Supabase `gte-small` |
+| Reading files | pdf.js, using text positions to rebuild tables; mammoth for Word |
+| Embeddings | `gte-small`, running inside the API |
 | Answers | Groq `openai/gpt-oss-120b` |
 | Hosting | Vercel (web), Render (API) |
 
@@ -61,12 +61,12 @@ ASK     Next.js -> Express -> search this user's latest documents only
 |---|---|---|
 | A wrong answer is worse than no answer | Cite file, page and passage; refuse when evidence is weak | Not started |
 | My documents are private | Row Level Security, and queries run as the signed-in user | Login and database rules tested |
-| No answers from the old version | Search the latest version only | Database rules tested; upload not built |
-| Long PDFs full of tables | Background processing; table rows keep their headers | Not started |
+| No answers from the old version | Search the latest version only | Built; not yet tried on real Supabase |
+| Long PDFs full of tables | Background processing; table rows keep their headers | Built and tested |
 | Documents written by other people | Document text is treated as data, never as instructions | Not started |
-| Deleted means gone | Remove the file, chunks, embeddings and answers that quoted it | Database rules tested; delete button not built |
+| Deleted means gone | Remove the file, chunks, embeddings and answers that quoted it | Built; not yet tried on real Supabase |
 
-Done so far: sign up and sign in, database, project setup, guided Supabase setup, health check, tests,
+Done so far: uploading and reading files, sign up and sign in, database, project setup, guided Supabase setup, health check, tests,
 pre-commit secret check.
 
 ## Decisions and trade-offs
@@ -95,13 +95,24 @@ pre-commit secret check.
   email provider and turn confirmation on.
 - **A 3D sign-up page.** It gives a strong first impression. The cost is a larger download, so the 3D code loads after the
   page, and the form works without it.
+- **Files are opened in a separate process** with limited memory and time, and
+  without our API keys. A hostile or broken file can crash that process, but not
+  the app. The cost is about a second more per file.
+- **Search embeddings run on our own server,** so documents aren't sent anywhere
+  for that step. The cost is memory, a 35 MB download on first use, and weaker
+  search in languages other than English.
+- **Passages never cross a page,** so a citation's page is always right. The
+  cost is that a sentence split over two pages is stored in two halves.
+- **Tables are rebuilt from where the text sits on the page.** It is free and
+  never invents numbers. Unusual layouts, such as tables inside tables, can
+  still be misread.
 - **Two separate apps, not Next.js API routes.** The brief asks for Express, and
   it keeps secret keys out of the frontend project.
 
 ## What we chose not to build
 
 - **Scanned PDFs (OCR).** Bad OCR produces wrong numbers, and a wrong answer is
-  worse than none. The app will say the file has no readable text.
+  worse than none. The app says which files or pages it could not read.
 - **Teams and sharing.** Documents are private, and sharing adds risk there.
 
 - **Password reset.** It needs the email provider mentioned above.
