@@ -33,7 +33,7 @@ export function Sidebar({
   slot: Ref<HTMLDivElement>;
 }) {
   return (
-    <aside className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-x-3 border-b border-edge bg-night px-3 py-2 lg:h-svh lg:w-72 lg:flex-col lg:flex-nowrap lg:items-stretch lg:border-r lg:border-b-0 lg:p-4">
+    <aside className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-x-2 border-b border-edge bg-night px-3 py-2 lg:h-svh lg:w-72 lg:flex-col lg:flex-nowrap lg:items-stretch lg:border-r lg:border-b-0 lg:p-4">
       <div className="lg:px-2 lg:pt-2 lg:pb-7">
         <Brand nameClass="max-lg:sr-only" />
       </div>
@@ -135,7 +135,7 @@ function SlidingNav({
         <button
           key={name}
           aria-current={view === name ? "page" : undefined}
-          className="relative flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 font-medium text-dusk transition-colors duration-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal aria-[current]:text-white lg:min-h-12"
+          className="relative flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2.5 font-medium text-dusk transition-colors duration-300 lg:gap-3 lg:px-3 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal aria-[current]:text-white lg:min-h-12"
           onPointerEnter={(event) => {
             if (event.pointerType !== "mouse") return;
             setHover(placeOf(event.currentTarget));
