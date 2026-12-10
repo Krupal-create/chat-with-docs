@@ -1,14 +1,18 @@
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
-import { requireUser, type AuthLocals } from "./auth.js";
+import { requireUser } from "./auth.js";
 import { missingKeys, type Config } from "./config.js";
+import { documentRoutes, MAX_MEGABYTES } from "./documents/routes.js";
+import { createStore, type PeopleStore } from "./documents/store.js";
 import { HttpError } from "./errors.js";
 import { createBackend, type Backend } from "./supabase.js";
 
 export function createApp(
   config: Config,
   backend: Backend = createBackend(config),
+  store: PeopleStore | null = createStore(config),
+  onUpload: () => void = () => {},
 ) {
   const app = express();
 
@@ -26,10 +30,7 @@ export function createApp(
     next();
   });
 
-  app.get("/api/documents", async (_req, res) => {
-    const { token } = res.locals as AuthLocals;
-    res.json({ documents: await backend.listDocuments(token) });
-  });
+  app.use("/api/documents", documentRoutes(backend, store, onUpload));
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
@@ -42,8 +43,14 @@ export function createApp(
     if (err instanceof HttpError) {
       return void res.status(err.status).json({ error: err.message });
     }
+    if (err?.type === "entity.too.large") {
+      return void res.status(413).json({
+        error: `That file is too big. The limit is ${MAX_MEGABYTES} MB.`,
+      });
+    }
     const status = Number(err?.status) || 500;
-    if (status >= 500) console.error("Unhandled error:", err?.name ?? "Error");
+    if (status >= 500)
+      console.error(`${err?.name ?? "Error"}: ${err?.message ?? "unknown"}`);
     res
       .status(status)
       .json({ error: status < 500 ? "Bad request" : "Something went wrong" });

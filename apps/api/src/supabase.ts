@@ -8,7 +8,15 @@ export type DocumentSummary = {
   id: string;
   title: string;
   createdAt: string;
-  status: string | null;
+  /** Null while the first upload hasn't finished. */
+  version: {
+    number: number;
+    status: "queued" | "processing" | "ready" | "failed";
+    /** Why it failed, or what to know about a file that is ready. */
+    message: string | null;
+    pages: number | null;
+    bytes: number;
+  } | null;
 };
 
 /** What the API needs from Supabase. Tests replace this with a fake. */
@@ -17,6 +25,27 @@ export type Backend = {
   getUser(token: string): Promise<User | null>;
   listDocuments(token: string): Promise<DocumentSummary[]>;
 };
+
+type VersionRow = {
+  version_no: number;
+  status: string;
+  error: string | null;
+  page_count: number | null;
+  size_bytes: number;
+  mime_type: string;
+};
+
+function toVersion(row: VersionRow | undefined): DocumentSummary["version"] {
+  if (!row) return null;
+  return {
+    number: row.version_no,
+    status: row.status as NonNullable<DocumentSummary["version"]>["status"],
+    message: row.error,
+    // Only PDFs have real pages.
+    pages: row.mime_type === "application/pdf" ? row.page_count : null,
+    bytes: row.size_bytes,
+  };
+}
 
 export function createBackend(config: Config): Backend {
   // Uses the person's own token, so Row Level Security limits every query to
@@ -43,7 +72,10 @@ export function createBackend(config: Config): Backend {
     async listDocuments(token) {
       const { data, error } = await clientFor(token)
         .from("documents")
-        .select("id, title, created_at, document_versions(status, is_current)")
+        .select(
+          "id, title, created_at, document_versions(version_no, status, error, page_count, size_bytes, mime_type)",
+        )
+        .eq("document_versions.is_current", true)
         .order("created_at", { ascending: false });
       if (error?.code === "PGRST205" || error?.code === "42P01") {
         throw new HttpError(
@@ -56,9 +88,7 @@ export function createBackend(config: Config): Backend {
         id: doc.id,
         title: doc.title,
         createdAt: doc.created_at,
-        status:
-          doc.document_versions.find((version) => version.is_current)?.status ??
-          null,
+        version: toVersion(doc.document_versions[0]),
       }));
     },
   };

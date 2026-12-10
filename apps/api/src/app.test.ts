@@ -43,7 +43,7 @@ describe("login", () => {
       token === "good" ? { id: "u1", email: "a@example.com" } : null,
     // Returns the token, to prove whose token the query ran with.
     listDocuments: async (token) => [
-      { id: "d1", title: token, createdAt: "", status: null },
+      { id: "d1", title: token, createdAt: "", version: null },
     ],
   };
   const withLogin = createApp(loadConfig({}), backend);

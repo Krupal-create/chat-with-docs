@@ -211,7 +211,7 @@ begin
   update public.document_versions
     set status = 'failed', error = 'This file could not be read.'
     where status = 'processing' and attempts >= 3
-      and claimed_at < now() - interval '10 minutes';
+      and claimed_at < now() - interval '3 minutes';
 
   return query
   update public.document_versions
@@ -220,7 +220,7 @@ begin
       select id from public.document_versions
       where is_current and attempts < 3 and (
         status = 'queued' or
-        (status = 'processing' and claimed_at < now() - interval '10 minutes')
+        (status = 'processing' and claimed_at < now() - interval '3 minutes')
       )
       order by created_at limit 1 for update skip locked
     )

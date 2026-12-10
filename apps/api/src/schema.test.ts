@@ -71,12 +71,7 @@ async function upload(
   return version;
 }
 
-const addChunk = (
-  userId: string,
-  versionId: string,
-  text: string,
-  index = 0,
-) =>
+const addChunk = (userId: string, versionId: string, text: string, index = 0) =>
   db.query(
     `insert into chunks (user_id, version_id, chunk_index, page, content, embedding)
      values ($1, $2, $5, 1, $3, $4)`,
