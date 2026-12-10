@@ -8,6 +8,7 @@ dist/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+.models/
 *.log
 .DS_Store
 .vercel/
