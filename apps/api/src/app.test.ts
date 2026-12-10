@@ -83,6 +83,12 @@ describe("config", () => {
     );
   });
 
+  it("copes with a slash at the end of the web address", () => {
+    expect(loadConfig({ WEB_ORIGIN: "https://a.example/" }).WEB_ORIGIN).toBe(
+      "https://a.example",
+    );
+  });
+
   it("treats an empty value as not set", () => {
     expect(loadConfig({ GROQ_API_KEY: "" }).GROQ_API_KEY).toBeUndefined();
   });

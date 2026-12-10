@@ -9,7 +9,11 @@ const optional = z.preprocess(
 const schema = z.object({
   NODE_ENV: z.string().default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
-  WEB_ORIGIN: z.url().default("http://localhost:3000"),
+  WEB_ORIGIN: z
+    .url()
+    .default("http://localhost:3000")
+    // A "/" at the end would stop the browser from trusting us.
+    .transform((address) => new URL(address).origin),
   SUPABASE_URL: optional,
   SUPABASE_PUBLISHABLE_KEY: optional,
   SUPABASE_SECRET_KEY: optional,

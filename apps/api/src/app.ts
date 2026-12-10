@@ -21,7 +21,7 @@ export function createApp(
   const app = express();
 
   app.use(helmet());
-  app.use(cors({ origin: config.WEB_ORIGIN }));
+  app.use(cors({ origin: config.WEB_ORIGIN, maxAge: 3600 }));
   app.use(express.json({ limit: "100kb" }));
 
   app.get("/api/health", (_req, res) => {

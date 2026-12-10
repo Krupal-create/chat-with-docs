@@ -1,0 +1,27 @@
+# Hosts the Express API on Render. The web app is hosted on Vercel.
+services:
+  - type: web
+    name: chat-with-docs-api
+    runtime: node
+    plan: free
+    region: singapore
+    # The last step downloads the search model, so it's ready at once.
+    buildCommand: npm ci --include=dev && npm run build -w apps/api && npm run model -w apps/api
+    startCommand: node apps/api/dist/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # Render asks for these. They are never stored in this repo.
+      - key: WEB_ORIGIN
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

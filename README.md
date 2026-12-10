@@ -35,6 +35,18 @@ Then, in the Supabase dashboard:
 
 `npm run check` runs the type checks, tests and production build.
 
+### Putting it online
+
+1. **API on Render:** New > Blueprint, and pick this repo. `render.yaml` sets it
+   up and asks for the keys.
+2. **Web app on Vercel:** Add New > Project, pick this repo, and set the root
+   directory to `apps/web`. Add the values in `apps/web/.env.example`, with
+   `NEXT_PUBLIC_API_URL` set to the Render address.
+3. **Back on Render:** set `WEB_ORIGIN` to the Vercel address.
+
+On Render's free plan the API sleeps after 15 quiet minutes. The first visit
+then takes about a minute.
+
 ## How it works
 
 ```

@@ -8,7 +8,8 @@ export type Tools = {
   embed(texts: string[]): Promise<number[][]>;
 };
 
-const BATCH = 16;
+// Small, so the app fits in the memory of a small server.
+const BATCH = 4;
 const MAX_CHUNKS = 6000;
 const COULD_NOT_READ =
   "Something went wrong while reading this file. Try uploading it again.";

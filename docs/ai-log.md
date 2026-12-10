@@ -36,6 +36,7 @@ tenancy agreement shown on it is invented.
 
 13. "see" (a screenshot of a failed upload)
 14. "proceeed" (chat with sources)
+15. "now proceed next" (putting it online)
 
 ## Where the AI was wrong
 
