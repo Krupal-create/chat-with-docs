@@ -16,6 +16,11 @@ async function request(path: string, token: string, init: RequestInit = {}) {
   return body;
 }
 
+/** Free hosting puts a quiet server to sleep. This starts it early. */
+export function wakeServer() {
+  fetch(`${API_URL}/api/health`).catch(() => {});
+}
+
 export type DocumentSummary = {
   id: string;
   title: string;

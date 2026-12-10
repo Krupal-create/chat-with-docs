@@ -17,7 +17,13 @@ export function Workspace({
   session: Session;
 }) {
   const [view, setView] = useState<View | null>(null);
+  const [slow, setSlow] = useState(false);
   const token = session.access_token;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Someone with no documents starts by adding one.
   useEffect(() => {
@@ -71,7 +77,7 @@ export function Workspace({
       )}
       {!view && (
         <p role="status" className="p-8 text-dusk">
-          Loading…
+          {slow ? "Waking up the server. This can take a minute." : "Loading…"}
         </p>
       )}
     </div>

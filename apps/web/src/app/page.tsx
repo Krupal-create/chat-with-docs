@@ -4,11 +4,14 @@ import type { Session } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { AuthForm } from "@/components/auth-form";
 import { Workspace } from "@/components/workspace";
+import { wakeServer } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 
 export default function Home() {
   // undefined = still checking, null = signed out
   const [session, setSession] = useState<Session | null | undefined>();
+
+  useEffect(wakeServer, []);
 
   useEffect(() => {
     if (!supabase) return;
