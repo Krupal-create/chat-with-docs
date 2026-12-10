@@ -8,6 +8,7 @@ const SECRET_PATTERNS = [
   ["Groq API key", /gsk_[A-Za-z0-9]{20,}/],
   ["Supabase secret key", /sb_secret_[A-Za-z0-9_-]{20,}/],
   ["JWT (old-style Supabase key)", /eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/],
+  ["database password", /postgres(ql)?:\/\/[^\s:@\/]+:[^\s@]{6,}@/],
   ["Private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
 ];
 
