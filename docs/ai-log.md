@@ -28,6 +28,8 @@ tenancy agreement shown on it is invented.
 
 9. "no need that 1 image section and keep only create account section and on
    click of create account let the sign up form come sliding from right"
+10. "see the button color use that same to same color and hovering effect
+    everywhere and on focus for border use same color"
 
 ## Where the AI was wrong
 
