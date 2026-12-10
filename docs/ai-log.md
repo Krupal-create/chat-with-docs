@@ -15,6 +15,7 @@ Copied as typed.
    requirements what they asked in pdf"
 5. "give me a zip full code and then help me connect the supabase step by step
    i need in detail what to copy where and do what in detail"
+6. "now let us proceed with next" (login and database)
 
 ## Where the AI was wrong
 

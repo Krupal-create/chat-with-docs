@@ -21,8 +21,14 @@ Open http://localhost:3000. The API runs on http://localhost:4000.
 
 `npm run setup` asks for three values from a Supabase project (project URL,
 publishable key, secret key), tests them, and writes `apps/api/.env` and
-`apps/web/.env.local`. Both files stay out of Git. The app starts without them,
-but login will need them once it is built.
+`apps/web/.env.local`. Both files stay out of Git.
+
+Then, in the Supabase dashboard:
+
+1. **SQL Editor:** paste all of [`supabase/schema.sql`](supabase/schema.sql) and
+   click **Run**. It is safe to run again.
+2. **Authentication > Sign In / Providers > Email:** turn off **Confirm email**
+   (the reason is under Decisions).
 
 `npm run check` runs the type checks, tests and production build.
 
@@ -54,13 +60,13 @@ ASK     Next.js -> Express -> search this user's latest documents only
 | What users asked for | How we plan to meet it | Status |
 |---|---|---|
 | A wrong answer is worse than no answer | Cite file, page and passage; refuse when evidence is weak | Not started |
-| My documents are private | Row Level Security, and queries run as the signed-in user | Not started |
-| No answers from the old version | Search the latest version only | Not started |
+| My documents are private | Row Level Security, and queries run as the signed-in user | Login and database rules tested |
+| No answers from the old version | Search the latest version only | Database rules tested; upload not built |
 | Long PDFs full of tables | Background processing; table rows keep their headers | Not started |
 | Documents written by other people | Document text is treated as data, never as instructions | Not started |
-| Deleted means gone | Remove the file, chunks, embeddings and answers that quoted it | Not started |
+| Deleted means gone | Remove the file, chunks, embeddings and answers that quoted it | Database rules tested; delete button not built |
 
-Done so far: project setup, guided Supabase setup, health check, tests,
+Done so far: sign up and sign in, database, project setup, guided Supabase setup, health check, tests,
 pre-commit secret check.
 
 ## Decisions and trade-offs
@@ -73,6 +79,20 @@ pre-commit secret check.
   is a low rate limit.
 - **PDFs are read on our own server.** Groq's token limit is too low for long
   files. The cost is weaker table reading than a model that can see the page.
+- **Browsers can read their own rows and write nothing.** All writes go through
+  Express, so there is one place to check them. The cost is a little more
+  backend code.
+- **A new version replaces the old one as soon as it is uploaded,** before it
+  has been read. For a minute the document gives no answers, which is better
+  than giving old ones.
+- **Deleting a document deletes the answers that quoted it.** Chat history loses
+  some messages. Keeping them would keep the deleted text.
+- **No vector index.** An approximate index filters by user after searching, so
+  it can miss results. Scanning one person's chunks is exact. It will need
+  revisiting when one person has very many documents.
+- **No email confirmation.** Supabase's built-in email service is too limited
+  for public sign-ups, and testers would get stuck. Before a real launch, add an
+  email provider and turn confirmation on.
 - **Two separate apps, not Next.js API routes.** The brief asks for Express, and
   it keeps secret keys out of the frontend project.
 
@@ -81,6 +101,8 @@ pre-commit secret check.
 - **Scanned PDFs (OCR).** Bad OCR produces wrong numbers, and a wrong answer is
   worse than none. The app will say the file has no readable text.
 - **Teams and sharing.** Documents are private, and sharing adds risk there.
+
+- **Password reset.** It needs the email provider mentioned above.
 
 ## Biggest risks
 
