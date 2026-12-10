@@ -2,6 +2,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import type { Backend } from "./supabase.js";
 
 const app = createApp(loadConfig({}));
 
@@ -33,6 +34,45 @@ describe("api", () => {
       .send("{private text");
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "Bad request" });
+  });
+});
+
+describe("login", () => {
+  const backend: Backend = {
+    getUser: async (token) =>
+      token === "good" ? { id: "u1", email: "a@example.com" } : null,
+    // Returns the token, to prove whose token the query ran with.
+    listDocuments: async (token) => [
+      { id: "d1", title: token, createdAt: "", status: null },
+    ],
+  };
+  const withLogin = createApp(loadConfig({}), backend);
+  const get = (auth?: string) => {
+    const req = request(withLogin).get("/api/documents");
+    return auth ? req.set("Authorization", auth) : req;
+  };
+
+  it.each([undefined, "Bearer bad", "good", "Basic good", "Bearer "])(
+    "refuses %s",
+    async (auth) => {
+      const res = await get(auth);
+      expect(res.status).toBe(401);
+      expect(res.body.documents).toBeUndefined();
+    },
+  );
+
+  it("runs queries with the signed-in user's own token", async () => {
+    const res = await get("Bearer good");
+    expect(res.status).toBe(200);
+    expect(res.body.documents[0].title).toBe("good");
+    expect(res.headers["cache-control"]).toBe("no-store");
+  });
+
+  it("explains when Supabase is not connected", async () => {
+    const res = await request(app)
+      .get("/api/documents")
+      .set("Authorization", "Bearer x");
+    expect(res.status).toBe(503);
   });
 });
 
