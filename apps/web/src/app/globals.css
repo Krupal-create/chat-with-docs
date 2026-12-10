@@ -10,6 +10,11 @@
   --color-dusk: #bcb0cc;
   --color-edge: #4a3d5c;
   --color-signal: #126bf4;
+  --color-signal-deep: #0d52bf;
+  --color-signal-soft: #82b4ff;
+  --color-panel: #21172f;
+  --color-danger: #c9364a;
+  --color-danger-deep: #a5283a;
   --color-alarm: #ffa79b;
 }
 
@@ -24,4 +29,39 @@
 
 html {
   color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A page or popup coming in. */
+  .arrive {
+    animation: arrive 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .popup {
+    animation: popup 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .popup::backdrop {
+    animation: fade 0.3s ease backwards;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes popup {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
 }

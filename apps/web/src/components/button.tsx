@@ -7,18 +7,20 @@ const PER_LETTER = 35;
 
 const symbol = () => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
 
+const PILL =
+  "rounded-full font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal disabled:opacity-60";
+
 const STYLES = {
-  solid:
-    "rounded-full bg-signal text-white font-semibold enabled:hover:bg-white enabled:hover:text-signal focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal disabled:cursor-wait disabled:opacity-60",
-  outline:
-    "rounded-full border border-edge font-semibold text-chalk enabled:hover:border-white enabled:hover:bg-white enabled:hover:text-signal focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal disabled:opacity-60",
-  link: "font-medium underline decoration-signal decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal",
+  /** Only for "Create account": turns white, and spells its label out. */
+  signature: `${PILL} bg-signal text-white enabled:hover:bg-white enabled:hover:text-signal disabled:cursor-wait`,
+  solid: `${PILL} bg-signal text-white enabled:hover:bg-signal-deep disabled:cursor-wait`,
+  outline: `${PILL} border border-edge text-chalk enabled:hover:border-dusk enabled:hover:bg-edge/60`,
+  danger: `${PILL} bg-danger text-white enabled:hover:bg-danger-deep disabled:cursor-wait`,
+  dangerOutline: `${PILL} border border-edge text-chalk enabled:hover:border-alarm enabled:hover:bg-alarm/10 enabled:hover:text-alarm`,
+  link: "font-medium underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-soft hover:decoration-signal-soft focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal",
 };
 
-/**
- * The app's button. On hover it turns from blue to white, and the label is
- * spelled out from scrambled symbols.
- */
+/** The app's button. */
 export function Button({
   label,
   look = "solid",
@@ -59,7 +61,7 @@ export function Button({
     <button
       className={`cursor-pointer transition-colors duration-250 ${STYLES[look]} ${className}`}
       onPointerEnter={(event) => {
-        if (event.pointerType === "mouse") scramble();
+        if (look === "signature" && event.pointerType === "mouse") scramble();
       }}
       {...props}
     >

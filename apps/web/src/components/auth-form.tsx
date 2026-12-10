@@ -2,10 +2,13 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
+import { Brand } from "@/components/brand";
 import { Button } from "@/components/button";
+import { PasswordField } from "@/components/password-field";
 
 const FIELD =
-  "mt-2 block h-12 w-full rounded-lg border border-edge bg-night/70 px-4 text-base text-chalk focus:border-signal focus:outline-2 focus:outline-signal";
+  "block h-12 w-full rounded-lg border border-edge bg-night/70 px-4 text-base text-chalk focus:border-signal focus:outline-2 focus:outline-signal";
 const TITLE = "font-display font-semibold tracking-[-0.03em] text-balance";
 
 export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
@@ -16,6 +19,8 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
   const isNew = mode === "sign-up";
   const canvas = useRef<HTMLCanvasElement>(null);
   const email = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const switching = useRef(false);
 
   // The 3D scene is extra: if it can't load, the page still works.
   useEffect(() => {
@@ -49,12 +54,38 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
     setOpen(true);
   }
 
+  /** Slides one form out to the left, and the other in from the right. */
+  async function switchMode() {
+    if (switching.current) return;
+    const swap = () =>
+      flushSync(() => {
+        setMode(isNew ? "sign-in" : "sign-up");
+        setMessage("");
+      });
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!form.current || still) return swap();
+    switching.current = true;
+    const here = { opacity: 1, transform: "none" };
+    const out = form.current.animate(
+      [here, { opacity: 0, transform: "translateX(-40px)" }],
+      { duration: 220, easing: "ease-in", fill: "forwards" },
+    );
+    await out.finished.catch(() => {});
+    swap();
+    out.cancel();
+    form.current?.animate(
+      [{ opacity: 0, transform: "translateX(40px)" }, here],
+      { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+    switching.current = false;
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const fields = new FormData(event.currentTarget);
     const credentials = {
-      email: String(form.get("email")).trim(),
-      password: String(form.get("password")),
+      email: String(fields.get("email")).trim(),
+      password: String(fields.get("password")),
     };
     setBusy(true);
     setMessage("");
@@ -85,7 +116,7 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
         className={`transition-opacity duration-500 motion-reduce:transition-none ${open ? "opacity-0" : ""}`}
       >
         <header className="fixed inset-x-0 top-0 z-10 flex items-center justify-between bg-linear-to-b from-night from-40% to-transparent px-5 pt-4 pb-8 sm:px-10 sm:pt-6 sm:pb-12">
-          <p className="font-semibold">Chat with your documents</p>
+          <Brand />
           <Button
             label="Sign in"
             className="min-h-11 px-5"
@@ -105,6 +136,7 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
           </p>
           <Button
             label="Create account"
+            look="signature"
             className="mt-9 h-13 px-7 text-lg"
             onClick={() => openForm("sign-up")}
           />
@@ -121,7 +153,12 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
             className="mt-4 min-h-11 self-end px-5 sm:mt-6"
             onClick={() => setOpen(false)}
           />
-          <form onSubmit={submit} className="m-auto w-full max-w-md py-10">
+          <form
+            ref={form}
+            onSubmit={submit}
+            autoComplete="off"
+            className="m-auto w-full max-w-md py-10"
+          >
             <h2 className={`${TITLE} text-4xl leading-none sm:text-5xl`}>
               {isNew ? "Create your account" : "Welcome back"}
             </h2>
@@ -129,29 +166,35 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
               Your documents stay private to your account.
             </p>
 
-            <label className="mt-8 block text-sm font-medium">
+            <label
+              htmlFor="email"
+              className="mt-8 mb-2 block text-sm font-medium"
+            >
               Email
-              <input
-                className={FIELD}
-                ref={email}
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-              />
             </label>
-            <label className="mt-5 block text-sm font-medium">
+            <input
+              className={FIELD}
+              ref={email}
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="off"
+              required
+            />
+            <label
+              htmlFor="password"
+              className="mt-5 mb-2 block text-sm font-medium"
+            >
               Password
-              <input
-                className={FIELD}
-                name="password"
-                type="password"
-                autoComplete={isNew ? "new-password" : "current-password"}
-                minLength={isNew ? 8 : undefined}
-                aria-describedby={isNew ? "password-help" : undefined}
-                required
-              />
             </label>
+            <PasswordField
+              className={FIELD}
+              id="password"
+              name="password"
+              minLength={isNew ? 8 : undefined}
+              aria-describedby={isNew ? "password-help" : undefined}
+              required
+            />
             {isNew && (
               <p id="password-help" className="mt-1.5 text-sm text-dusk">
                 At least 8 characters
@@ -166,6 +209,7 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
               label={
                 busy ? "Please wait…" : isNew ? "Create account" : "Sign in"
               }
+              look={isNew ? "signature" : "solid"}
               disabled={busy}
               className="mt-6 h-12 w-full"
             />
@@ -176,10 +220,7 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
                 type="button"
                 look="link"
                 className="min-h-11 text-chalk"
-                onClick={() => {
-                  setMode(isNew ? "sign-in" : "sign-up");
-                  setMessage("");
-                }}
+                onClick={switchMode}
               />
             </p>
           </form>
