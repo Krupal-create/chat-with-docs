@@ -1,15 +1,41 @@
-import { ApiStatus } from "@/components/api-status";
+"use client";
+
+import type { Session } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
+import { AuthForm } from "@/components/auth-form";
+import { Workspace } from "@/components/workspace";
+import { supabase } from "@/lib/supabase";
 
 export default function Home() {
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center px-6">
-      <h1 className="text-4xl font-semibold tracking-tight">
-        Chat with your documents
-      </h1>
-      <p className="mt-4 text-lg text-stone-600">
-        Upload your files, ask a question, and see where each answer came from.
+  // undefined = still checking, null = signed out
+  const [session, setSession] = useState<Session | null | undefined>();
+
+  useEffect(() => {
+    if (!supabase) return;
+    const { data } = supabase.auth.onAuthStateChange((_event, next) =>
+      setSession(next),
+    );
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  if (!supabase) {
+    return (
+      <p className="p-8">
+        The app isn’t connected to Supabase yet. Stop it, run{" "}
+        <code className="font-mono">npm run setup</code>, then start it again.
       </p>
-      <ApiStatus />
-    </main>
+    );
+  }
+  if (session === undefined) {
+    return (
+      <p role="status" className="p-8 text-slate-500">
+        Loading…
+      </p>
+    );
+  }
+  if (!session) return <AuthForm supabase={supabase} />;
+  // The key clears everything on screen when a different person signs in.
+  return (
+    <Workspace key={session.user.id} supabase={supabase} session={session} />
   );
 }
