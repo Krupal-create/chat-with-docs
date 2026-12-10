@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  findGroqKey,
   findKey,
   findProjectUrl,
   setEnvValues,
@@ -59,4 +60,11 @@ test("sets values, keeps other lines and drops connection strings", () => {
     setEnvValues(before, { A: "new", B: "added" }),
     "PORT=4000\nA=new\nG=keep\nB=added\n",
   );
+});
+
+test("finds a Groq key inside a pasted line", () => {
+  const key = `gsk_${"a1".repeat(26)}`;
+  assert.equal(findGroqKey(` GROQ_API_KEY="${key}"`).value, key);
+  assert.match(findGroqKey("hello").problem, /gsk_/);
+  assert.ok(findGroqKey("").problem);
 });

@@ -83,6 +83,30 @@ export const testPublishableKey = (url, key, fetchFn = fetch) =>
 export const testSecretKey = (url, key, fetchFn = fetch) =>
   testKey(url, "/auth/v1/admin/users?page=1&per_page=1", key, fetchFn);
 
+/** Finds a Groq key in pasted text. */
+export function findGroqKey(text) {
+  const key = text.match(/gsk_[A-Za-z0-9]{20,}/)?.[0];
+  if (key) return { value: key };
+  if (!text.trim()) return { problem: "nothing was pasted." };
+  return { problem: "that isn't a Groq key. It starts with gsk_" };
+}
+
+export async function testGroqKey(key, fetchFn = fetch) {
+  let res;
+  try {
+    res = await fetchFn("https://api.groq.com/openai/v1/models", {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    return { problem: "can't reach Groq. Check your internet." };
+  }
+  if (res.ok) return { value: key };
+  if (res.status === 401)
+    return { problem: "Groq refused this key. Make a new one and copy it." };
+  return { problem: `Groq answered with error ${res.status}. Try again.` };
+}
+
 /** Returns .env text with the given values set and every other line kept. */
 export function setEnvValues(text, values) {
   const lines = text
