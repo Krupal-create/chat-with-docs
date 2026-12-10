@@ -68,6 +68,28 @@ describe("reading a page", () => {
     },
   );
 
+  it("reads centred headings, and a label centred beside two lines", () => {
+    const [table] = readPage(
+      page(
+        [100, [70, "Item"], [350, "Details"]],
+        [140, [50, "Deadline"], [130, "48 hours from receiving it"]],
+        [180, [130, "TypeScript throughout, with an Express"]],
+        [187, [50, "Stack"]],
+        [194, [130, "backend. The rest is up to you."]],
+      ),
+    );
+    expect(table).toMatchObject({
+      header: ["Item", "Details"],
+      rows: [
+        ["Deadline", "48 hours from receiving it"],
+        [
+          "Stack",
+          "TypeScript throughout, with an Express backend. The rest is up to you.",
+        ],
+      ],
+    });
+  });
+
   it("reads numbered clauses and wrapped lines as text", () => {
     const blocks = readPage(
       page(

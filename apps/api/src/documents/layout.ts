@@ -13,7 +13,8 @@ export type Piece = {
 };
 
 type Cell = { text: string; left: number; right: number };
-type Line = { y: number; height: number; cells: Cell[] };
+/** `top` is the first baseline and `y` the last; usually the same. */
+type Line = { top: number; y: number; height: number; cells: Cell[] };
 export type Table = {
   columns: number;
   header: string[] | null;
@@ -45,7 +46,7 @@ function toLines(pieces: Piece[]): Line[] {
       row.push(piece);
     else rows.push([piece]);
   }
-  return rows.map((row) => {
+  const lines = rows.map((row) => {
     row.sort((a, b) => a.x - b.x);
     const height = median(row.map((piece) => piece.height)) || 10;
     const cells: Cell[] = [];
@@ -76,8 +77,40 @@ function toLines(pieces: Piece[]): Line[] {
         },
       ];
     }
-    return { y: row[0]!.y, height, cells: kept };
+    return { top: row[0]!.y, y: row[0]!.y, height, cells: kept };
   });
+  return joinCentred(lines);
+}
+
+/**
+ * In many tables a short cell sits half way down its tall neighbour, so its
+ * line falls between two others. Lines that close belong to one row.
+ */
+function joinCentred(lines: Line[]): Line[] {
+  const joined: Line[] = [];
+  for (const line of lines) {
+    const last = joined.at(-1);
+    const close = last && line.top - last.y < last.height * 0.95;
+    const started = last && last.top !== last.y;
+    const apart = last?.cells.every((a) =>
+      line.cells.every((b) => overlap(a, b) <= 0),
+    );
+    if (!last || !close || !(started || apart)) {
+      joined.push(line);
+      continue;
+    }
+    for (const cell of line.cells) {
+      const above = last.cells.find((other) => overlap(other, cell) > 0);
+      if (above) {
+        above.text += ` ${cell.text}`;
+        above.left = Math.min(above.left, cell.left);
+        above.right = Math.max(above.right, cell.right);
+      } else last.cells.push(cell);
+    }
+    last.cells.sort((a, b) => a.left - b.left);
+    last.y = line.y;
+  }
+  return joined;
 }
 
 /** Finds where a run of table rows starting at `start` ends. */
@@ -86,7 +119,7 @@ function endOfTable(lines: Line[], start: number): number {
   while (end < lines.length) {
     const line = lines[end]!;
     const before = lines[end - 1]!;
-    if (line.y - before.y > Math.max(line.height, before.height) * 4) break;
+    if (line.top - before.y > Math.max(line.height, before.height) * 4) break;
     if (line.cells.length >= 2) {
       end++;
       continue;
@@ -99,12 +132,12 @@ function endOfTable(lines: Line[], start: number): number {
     const next = lines[end + 1];
     const underLaterColumn =
       cell.left > left + line.height * 2 &&
-      line.y - before.y < line.height * 2.5;
+      line.top - before.y < line.height * 2.5;
     const label =
       cell.right - cell.left < width * 0.6 &&
       next &&
       next.cells.length >= 2 &&
-      next.y - before.y < line.height * 5;
+      next.top - before.y < line.height * 5;
     if (!underLaterColumn && !label) break;
     end++;
   }
@@ -116,7 +149,7 @@ function joinWrapped(grid: string[][], lines: Line[]): string[][] {
   const rows: string[][] = [];
   const whole: boolean[] = [];
   const gap = (i: number) =>
-    i > 0 && i < lines.length ? lines[i]!.y - lines[i - 1]!.y : Infinity;
+    i > 0 && i < lines.length ? lines[i]!.top - lines[i - 1]!.y : Infinity;
   grid.forEach((row, i) => {
     const isWhole = row[0] !== "" || row.filter(Boolean).length > 1;
     const last = rows.length - 1;
@@ -142,12 +175,12 @@ function joinWrapped(grid: string[][], lines: Line[]): string[][] {
 const overlap = (a: Cell, b: { left: number; right: number }) =>
   Math.min(a.right, b.right) - Math.max(a.left, b.left);
 
-/** Places every cell in its column. Returns null if the rows don't line up. */
-function toGrid(lines: Line[]): string[][] | null {
-  const most = Math.max(...lines.map((line) => line.cells.length));
-  const columns: { left: number; right: number }[] = [];
-  const full = lines.filter((line) => line.cells.length === most);
-  for (const cell of full
+type Column = { left: number; right: number };
+
+/** Finds the columns from rows that have a cell in each. */
+function findColumns(rows: Line[], all: Cell[], wanted: number): Column[] {
+  const columns: Column[] = [];
+  for (const cell of rows
     .flatMap((line) => line.cells)
     .sort((a, b) => a.left - b.left)) {
     const column = columns.at(-1);
@@ -157,8 +190,7 @@ function toGrid(lines: Line[]): string[][] | null {
   }
   // Headings and figures in one column may not overlap each other. Longer
   // text that reaches under both shows they belong together.
-  const all = lines.flatMap((line) => line.cells);
-  for (let c = columns.length - 2; c >= 0 && columns.length > most; c--) {
+  for (let c = columns.length - 2; c >= 0 && columns.length > wanted; c--) {
     const [a, b] = [columns[c]!, columns[c + 1]!];
     if (all.some((cell) => overlap(cell, a) > 0 && overlap(cell, b) > 0)) {
       columns.splice(c, 2, {
@@ -167,9 +199,30 @@ function toGrid(lines: Line[]): string[][] | null {
       });
     }
   }
+  return columns;
+}
+
+/** Places every cell in its column. Returns null if the rows don't line up. */
+function toGrid(lines: Line[]): string[][] | null {
+  const most = Math.max(...lines.map((line) => line.cells.length));
+  const all = lines.flatMap((line) => line.cells);
+  const full = lines.filter((line) => line.cells.length === most);
+  let columns = findColumns(full, all, most);
+  // A centred heading can sit beside its column's text instead of above it.
+  // If the other rows agree on the columns, match the headings by order.
+  let headingsByOrder = false;
+  if (columns.length > most && full.length > 1 && full[0] === lines[0]) {
+    const body = findColumns(full.slice(1), all, most);
+    if (body.length === most) {
+      columns = body;
+      headingsByOrder = true;
+    }
+  }
   if (columns.length < Math.max(2, most)) return null;
 
-  const grid = lines.map((line) => {
+  const grid = lines.map((line, lineNumber) => {
+    if (headingsByOrder && lineNumber === 0)
+      return line.cells.map((cell) => cell.text);
     const row: string[] = Array(columns.length).fill("");
     for (const cell of line.cells) {
       let targets = columns
@@ -235,7 +288,7 @@ function toParagraphs(lines: Line[]): string[] {
     if (!text) continue;
     const sameParagraph =
       last &&
-      line.y - last.y < Math.max(line.height, last.height) * 1.75 &&
+      line.top - last.y < Math.max(line.height, last.height) * 1.75 &&
       Math.abs(line.height - last.height) < last.height * 0.2;
     if (sameParagraph) {
       const before = paragraphs.pop()!;
