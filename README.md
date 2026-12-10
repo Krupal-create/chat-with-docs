@@ -93,6 +93,9 @@ pre-commit secret check.
 - **No email confirmation.** Supabase's built-in email service is too limited
   for public sign-ups, and testers would get stuck. Before a real launch, add an
   email provider and turn confirmation on.
+- **A 3D sign-up page.** It shows what the app does in a few seconds of
+  scrolling. The cost is a larger download, so the 3D code loads after the
+  page, and the form works without it.
 - **Two separate apps, not Next.js API routes.** The brief asks for Express, and
   it keeps secret keys out of the frontend project.
 

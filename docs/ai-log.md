@@ -20,8 +20,11 @@ Copied as typed.
    to sign up and make it look more realistic and colors based on the suitable
    requirement theme"
 
-The sign-in photo is an original 3D render made by Claude with Blender. The
-policy on it is invented.
+8. "see this i need same to same ui with everything same to same" (a screen
+   recording of another company's website)
+
+Claude would not copy that site, and built an original 3D page instead. The
+tenancy agreement shown on it is invented.
 
 ## Where the AI was wrong
 
