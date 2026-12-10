@@ -16,6 +16,12 @@ Copied as typed.
 5. "give me a zip full code and then help me connect the supabase step by step
    i need in detail what to copy where and do what in detail"
 6. "now let us proceed with next" (login and database)
+7. "good but now use realistic and best ui design where it touches user emotion
+   to sign up and make it look more realistic and colors based on the suitable
+   requirement theme"
+
+The sign-in photo is an original 3D render made by Claude with Blender. The
+policy on it is invented.
 
 ## Where the AI was wrong
 
