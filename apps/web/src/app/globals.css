@@ -1,1 +1,33 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", Georgia, serif;
+
+  /* Taken from the sign-in photo: a desk at night, and one marked line. */
+  --color-night: #0a2346;
+  --color-ink: #14213a;
+  --color-muted: #56617a;
+  --color-line: #cbd2de;
+  --color-marker: #ffe04a;
+  --color-marker-deep: #f5cf1d;
+}
+
+/* The highlighter crosses the page once, when the photo first appears. */
+.marker-sweep {
+  mask-image: linear-gradient(to right, #000 48%, transparent 52%);
+  mask-size: 220% 100%;
+  mask-position: 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .marker-sweep {
+    animation: marker-sweep 1.3s cubic-bezier(0.45, 0, 0.3, 1) 0.7s backwards;
+  }
+}
+
+@keyframes marker-sweep {
+  from {
+    mask-position: 100% 0;
+  }
+}
