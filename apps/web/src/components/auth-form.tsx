@@ -11,11 +11,11 @@ const TITLE = "font-display font-semibold tracking-[-0.03em] text-balance";
 
 export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
   const [mode, setMode] = useState<"sign-up" | "sign-in">("sign-up");
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const isNew = mode === "sign-up";
   const canvas = useRef<HTMLCanvasElement>(null);
-  const page = useRef<HTMLElement>(null);
   const email = useRef<HTMLInputElement>(null);
 
   // The 3D scene is extra: if it can't load, the page still works.
@@ -24,11 +24,7 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
     let left = false;
     import("@/lib/paper-scene")
       .then(({ startPaperScene }) => {
-        if (left || !canvas.current || !page.current) return;
-        stop = startPaperScene(
-          canvas.current,
-          Array.from(page.current.querySelectorAll("section")),
-        );
+        if (!left && canvas.current) stop = startPaperScene(canvas.current);
       })
       .catch(() => {});
     return () => {
@@ -37,14 +33,21 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
     };
   }, []);
 
-  function goToForm(next: typeof mode) {
+  useEffect(() => {
+    if (!open) return;
+    // preventScroll: the form is still off screen, about to slide in.
+    email.current?.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  function openForm(next: typeof mode) {
     setMode(next);
     setMessage("");
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    email.current?.focus({ preventScroll: true });
-    email.current?.closest("section")?.scrollIntoView({
-      behavior: still ? "auto" : "smooth",
-    });
+    setOpen(true);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -78,18 +81,21 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
         aria-hidden
         className="fixed inset-0 -z-10 size-full"
       />
-      <header className="fixed inset-x-0 top-0 z-10 flex items-center justify-between bg-linear-to-b from-night from-40% to-transparent px-5 pt-4 pb-8 sm:px-10 sm:pt-6 sm:pb-12">
-        <p className="font-semibold">Chat with your documents</p>
-        <button
-          className="min-h-11 cursor-pointer rounded-lg px-3 font-semibold hover:text-lamp"
-          onClick={() => goToForm("sign-in")}
-        >
-          Sign in
-        </button>
-      </header>
+      <div
+        inert={open}
+        className={`transition-opacity duration-500 motion-reduce:transition-none ${open ? "opacity-0" : ""}`}
+      >
+        <header className="fixed inset-x-0 top-0 z-10 flex items-center justify-between bg-linear-to-b from-night from-40% to-transparent px-5 pt-4 pb-8 sm:px-10 sm:pt-6 sm:pb-12">
+          <p className="font-semibold">Chat with your documents</p>
+          <button
+            className="min-h-11 cursor-pointer rounded-lg px-3 font-semibold hover:text-lamp"
+            onClick={() => openForm("sign-in")}
+          >
+            Sign in
+          </button>
+        </header>
 
-      <main ref={page}>
-        <section className="quiet flex min-h-[115svh] flex-col items-center justify-center px-5 text-center">
+        <main className="quiet flex min-h-svh flex-col items-center justify-center px-5 py-28 text-center">
           <h1
             className={`${TITLE} max-w-[12ch] text-6xl leading-[0.95] sm:text-8xl`}
           >
@@ -101,35 +107,25 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
           </p>
           <button
             className={`${BUTTON} mt-9 h-13 px-7 text-lg`}
-            onClick={() => goToForm("sign-up")}
+            onClick={() => openForm("sign-up")}
           >
             Create account
           </button>
-        </section>
+        </main>
+      </div>
 
-        <section className="quiet flex min-h-[130svh] items-center justify-center px-5 text-center">
-          <blockquote
-            className={`${TITLE} max-w-[14ch] text-5xl leading-none sm:text-7xl`}
+      <div className="pointer-events-none fixed inset-0 z-20 overflow-clip">
+        <div
+          inert={!open}
+          className={`absolute inset-y-0 right-0 flex w-full flex-col overflow-y-auto bg-night/90 px-5 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:max-w-2xl sm:bg-transparent sm:bg-linear-to-l sm:from-night sm:from-80% sm:to-transparent sm:pr-12 sm:pl-40 ${open ? "pointer-events-auto" : "translate-x-full"}`}
+        >
+          <button
+            className="mt-4 min-h-11 cursor-pointer self-end rounded-lg px-3 font-semibold hover:text-lamp sm:mt-6"
+            onClick={() => setOpen(false)}
           >
-            “Can I move out early without paying?”
-          </blockquote>
-        </section>
-
-        <section className="mx-auto flex min-h-[130svh] max-w-7xl items-end px-5 pb-[18svh] sm:px-10 lg:items-center lg:pb-0">
-          <div className="max-w-md max-lg:rounded-2xl max-lg:bg-night/90 max-lg:p-6">
-            <h2 className={`${TITLE} text-4xl leading-none sm:text-6xl`}>
-              Yes. It’s on this page.
-            </h2>
-            <p className="mt-6 text-lg leading-relaxed text-chalk/85">
-              Every answer shows you the document, the page and the words it
-              came from. If your documents don’t say, you’ll be told that
-              instead of a guess.
-            </p>
-          </div>
-        </section>
-
-        <section className="mx-auto flex min-h-svh max-w-6xl items-center justify-center px-5 py-24 sm:px-10 lg:justify-end">
-          <form onSubmit={submit} className="w-full max-w-md">
+            Back
+          </button>
+          <form onSubmit={submit} className="m-auto w-full max-w-md py-10">
             <h2 className={`${TITLE} text-4xl leading-none sm:text-5xl`}>
               {isNew ? "Create your account" : "Welcome back"}
             </h2>
@@ -190,8 +186,8 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
               </button>
             </p>
           </form>
-        </section>
-      </main>
+        </div>
+      </div>
     </>
   );
 }
