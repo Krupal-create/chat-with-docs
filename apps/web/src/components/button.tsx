@@ -10,6 +10,8 @@ const symbol = () => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
 const STYLES = {
   solid:
     "rounded-full bg-signal text-white font-semibold enabled:hover:bg-white enabled:hover:text-signal focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal disabled:cursor-wait disabled:opacity-60",
+  outline:
+    "rounded-full border border-edge font-semibold text-chalk enabled:hover:border-white enabled:hover:bg-white enabled:hover:text-signal focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal disabled:opacity-60",
   link: "font-medium underline decoration-signal decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal",
 };
 
