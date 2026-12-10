@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "@fontsource-variable/hanken-grotesk";
-import "@fontsource-variable/newsreader/opsz.css";
+import "@fontsource-variable/bricolage-grotesque";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className="bg-white text-ink antialiased">{children}</body>
+      <body className="bg-night text-chalk antialiased">{children}</body>
     </html>
   );
 }

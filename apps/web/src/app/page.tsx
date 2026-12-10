@@ -28,7 +28,7 @@ export default function Home() {
   }
   if (session === undefined) {
     return (
-      <p role="status" className="p-8 text-muted">
+      <p role="status" className="p-8 text-dusk">
         Loading…
       </p>
     );

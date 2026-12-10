@@ -2,32 +2,27 @@
 
 @theme {
   --font-sans: "Hanken Grotesk Variable", system-ui, sans-serif;
-  --font-serif: "Newsreader Variable", Georgia, serif;
+  --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
 
-  /* Taken from the sign-in photo: a desk at night, and one marked line. */
-  --color-night: #0a2346;
-  --color-ink: #14213a;
-  --color-muted: #56617a;
-  --color-line: #cbd2de;
-  --color-marker: #ffe04a;
-  --color-marker-deep: #f5cf1d;
+  /* A dark room, and one warm lamp. */
+  --color-night: #140d20;
+  --color-chalk: #f6f0fb;
+  --color-dusk: #bcb0cc;
+  --color-edge: #4a3d5c;
+  --color-lamp: #ffc27a;
+  --color-lamp-bright: #ffd49f;
+  --color-alarm: #ffa79b;
 }
 
-/* The highlighter crosses the page once, when the photo first appears. */
-.marker-sweep {
-  mask-image: linear-gradient(to right, #000 48%, transparent 52%);
-  mask-size: 220% 100%;
-  mask-position: 0 0;
+/* Keeps words readable when paper drifts behind them. */
+@utility quiet {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--color-night) 88%, transparent) 35%,
+    transparent
+  );
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .marker-sweep {
-    animation: marker-sweep 1.3s cubic-bezier(0.45, 0, 0.3, 1) 0.7s backwards;
-  }
-}
-
-@keyframes marker-sweep {
-  from {
-    mask-position: 100% 0;
-  }
+html {
+  color-scheme: dark;
 }

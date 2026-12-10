@@ -35,12 +35,12 @@ export function Workspace({
 
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line bg-white px-6 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-edge px-6 py-3">
         <p className="font-semibold tracking-tight">Chat with your documents</p>
         <div className="flex min-w-0 items-center gap-4 text-sm">
-          <span className="truncate text-muted">{session.user.email}</span>
+          <span className="truncate text-dusk">{session.user.email}</span>
           <button
-            className="min-h-11 shrink-0 cursor-pointer font-medium text-ink underline underline-offset-4"
+            className="min-h-11 shrink-0 cursor-pointer font-medium text-lamp underline underline-offset-4"
             // "local" signs out this browser even when Supabase is unreachable.
             onClick={() => supabase.auth.signOut({ scope: "local" })}
           >
@@ -49,21 +49,21 @@ export function Workspace({
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-6 py-12">
-        <h1 className="font-serif text-4xl font-medium tracking-tight">
+        <h1 className="font-display text-5xl font-semibold tracking-tight">
           Your documents
         </h1>
         {error ? (
-          <p role="alert" className="mt-4 text-red-700">
+          <p role="alert" className="mt-4 text-alarm">
             {error}
           </p>
         ) : !documents ? (
-          <p role="status" className="mt-4 text-muted">
+          <p role="status" className="mt-4 text-dusk">
             Loading…
           </p>
         ) : documents.length === 0 ? (
-          <p className="mt-4 text-muted">You have no documents yet.</p>
+          <p className="mt-4 text-dusk">You have no documents yet.</p>
         ) : (
-          <ul className="mt-6 divide-y divide-line">
+          <ul className="mt-6 divide-y divide-edge">
             {documents.map((doc) => (
               <li key={doc.id} className="py-3">
                 {doc.title}
