@@ -2,7 +2,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
-import type { Backend } from "./supabase.js";
+import { fakeBackend } from "./testing.js";
 
 const app = createApp(loadConfig({}));
 
@@ -38,14 +38,14 @@ describe("api", () => {
 });
 
 describe("login", () => {
-  const backend: Backend = {
+  const backend = fakeBackend({
     getUser: async (token) =>
       token === "good" ? { id: "u1", email: "a@example.com" } : null,
     // Returns the token, to prove whose token the query ran with.
     listDocuments: async (token) => [
       { id: "d1", title: token, createdAt: "", version: null },
     ],
-  };
+  });
   const withLogin = createApp(loadConfig({}), backend);
   const get = (auth?: string) => {
     const req = request(withLogin).get("/api/documents");

@@ -2,6 +2,7 @@
 // Security, so every function that a person can trigger takes their user id
 // from the verified login and filters by it.
 import { createClient } from "@supabase/supabase-js";
+import type { Source } from "../chat/answer.js";
 import type { Config } from "../config.js";
 import { HttpError } from "../errors.js";
 import { MIME_TYPES } from "./file-kind.js";
@@ -32,6 +33,18 @@ export type SavedChunk = {
   content: string;
   embedding: number[];
 };
+
+export type Exchange = {
+  userId: string;
+  /** Null to start a new conversation. */
+  conversationId: string | null;
+  question: string;
+  answer: string;
+  sources: Source[];
+};
+
+const changed = () =>
+  new HttpError(409, "A document changed while I was answering. Ask again.");
 
 type Failure = { code?: string; message: string } | null;
 
@@ -159,6 +172,83 @@ export function createStore(config: Config) {
       await removeFiles().catch(() => {});
     },
 
+    /** A link to a file that works for one minute. */
+    async fileLink(storagePath: string): Promise<string> {
+      const { data, error } = await files().createSignedUrl(storagePath, 60);
+      check("Open file", error);
+      return data!.signedUrl;
+    },
+
+    /** Saves a question with its answer, and returns the conversation. */
+    async saveExchange(exchange: Exchange): Promise<string> {
+      const { userId, question, answer, sources } = exchange;
+      // Never show an answer from a document that was deleted or replaced
+      // while the answer was being written.
+      const versions = [...new Set(sources.map(({ versionId }) => versionId))];
+      if (versions.length > 0) {
+        const current = await db
+          .from("document_versions")
+          .select("id")
+          .in("id", versions)
+          .eq("user_id", userId)
+          .eq("is_current", true);
+        check("Check sources", current.error);
+        if (current.data!.length < versions.length) throw changed();
+      }
+
+      let id = exchange.conversationId;
+      if (!id) {
+        const made = await db
+          .from("conversations")
+          .insert({ user_id: userId, title: question.slice(0, 80) })
+          .select("id")
+          .single<{ id: string }>();
+        check("Start chat", made.error);
+        id = made.data!.id;
+      }
+      const row = { conversation_id: id, user_id: userId };
+      const asked = await db
+        .from("messages")
+        .insert({ ...row, role: "user", content: question });
+      if (asked.error?.code === "23503")
+        throw new HttpError(404, "That chat no longer exists.");
+      check("Save question", asked.error);
+      const answered = await db
+        .from("messages")
+        .insert({ ...row, role: "assistant", content: answer })
+        .select("id")
+        .single<{ id: string }>();
+      check("Save answer", answered.error);
+      if (sources.length > 0) {
+        const cited = await db.from("message_sources").insert(
+          sources.map((source) => ({
+            message_id: answered.data!.id,
+            user_id: userId,
+            version_id: source.versionId,
+            number: source.number,
+            page: source.page,
+            quote: source.quote,
+          })),
+        );
+        if (cited.error) {
+          // An answer must never stay without its sources.
+          await db.from("messages").delete().eq("id", answered.data!.id);
+          if (cited.error.code === "23503") throw changed();
+          check("Save sources", cited.error);
+        }
+      }
+      return id;
+    },
+
+    async deleteConversation(userId: string, id: string) {
+      const { error } = await db
+        .from("conversations")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", userId);
+      check("Delete chat", error);
+    },
+
     // ----------------------------------------- called by the background work
 
     async claim(): Promise<ClaimedVersion | null> {
@@ -278,5 +368,11 @@ export function createStore(config: Config) {
 }
 
 export type Store = NonNullable<ReturnType<typeof createStore>>;
-export type PeopleStore = Pick<Store, "upload" | "deleteDocument">;
-export type WorkerStore = Omit<Store, "upload" | "deleteDocument">;
+type ForPeople =
+  | "upload"
+  | "deleteDocument"
+  | "fileLink"
+  | "saveExchange"
+  | "deleteConversation";
+export type PeopleStore = Pick<Store, ForPeople>;
+export type WorkerStore = Omit<Store, ForPeople>;

@@ -63,6 +63,15 @@ export function documentRoutes(
     },
   );
 
+  // A short-lived link to the file, so a source can be checked.
+  router.get("/:id/file", async (req, res) => {
+    const { token } = res.locals as AuthLocals;
+    const id = idParam.safeParse(req.params.id);
+    const path = id.success ? await backend.findFile(token, id.data) : null;
+    if (!path) throw new HttpError(404, "That document no longer exists.");
+    res.json({ url: await need(store).fileLink(path) });
+  });
+
   router.delete("/:id", async (req, res) => {
     const { user } = res.locals as AuthLocals;
     const id = idParam.safeParse(req.params.id);

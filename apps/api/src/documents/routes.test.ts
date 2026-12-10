@@ -2,21 +2,15 @@ import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 import { loadConfig } from "../config.js";
-import type { Upload } from "./store.js";
+import { fakeBackend, fakeStore, ID } from "../testing.js";
 
-const ID = "00000000-0000-4000-8000-000000000001";
-const store = {
-  upload: vi.fn(async (_upload: Upload) => ID),
-  deleteDocument: vi.fn(async (_user: string, _id: string) => {}),
-};
+const store = fakeStore();
 const onUpload = vi.fn();
 const app = createApp(
   loadConfig({}),
-  {
-    getUser: async (token) =>
-      token === "anna" ? { id: "anna-id", email: "" } : null,
-    listDocuments: async () => [],
-  },
+  fakeBackend({
+    findFile: async (token) => (token === "anna" ? "anna-id/d/v" : null),
+  }),
   store,
   onUpload,
 );
@@ -86,5 +80,22 @@ describe("deleting", () => {
   it("refuses a bad id", async () => {
     expect((await remove("x")).status).toBe(404);
     expect(store.deleteDocument).not.toHaveBeenCalled();
+  });
+});
+
+describe("opening a file", () => {
+  const open = (token: string) =>
+    request(app)
+      .get(`/api/documents/${ID}/file`)
+      .set("Authorization", `Bearer ${token}`);
+
+  it("gives its owner a link", async () => {
+    expect((await open("anna")).body).toEqual({ url: "https://file.example" });
+    expect(store.fileLink).toHaveBeenCalledWith("anna-id/d/v");
+  });
+
+  it("gives nobody else one", async () => {
+    expect((await open("ben")).status).toBe(404);
+    expect(store.fileLink).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import type { Passage } from "./chat/answer.js";
 import type { Config } from "./config.js";
 import { HttpError } from "./errors.js";
 
@@ -19,11 +20,40 @@ export type DocumentSummary = {
   } | null;
 };
 
+export type Message = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  sources: {
+    number: number;
+    documentId: string;
+    title: string;
+    /** Null for files that have no real pages. */
+    page: number | null;
+    quote: string;
+    /** True when the document has been replaced since. */
+    outdated: boolean;
+  }[];
+};
+export type Conversation = { id: string; title: string };
+
 /** What the API needs from Supabase. Tests replace this with a fake. */
 export type Backend = {
   /** Returns null when the token is missing, wrong or expired. */
   getUser(token: string): Promise<User | null>;
   listDocuments(token: string): Promise<DocumentSummary[]>;
+  /** Finds the passages of the person's documents that fit a question best. */
+  search(
+    token: string,
+    question: string,
+    vector: number[],
+    count: number,
+  ): Promise<Passage[]>;
+  listConversations(token: string): Promise<Conversation[]>;
+  /** Returns null when the conversation isn't this person's. */
+  getMessages(token: string, id: string): Promise<Message[] | null>;
+  /** Where the current file of a document is stored, if it is theirs. */
+  findFile(token: string, documentId: string): Promise<string | null>;
 };
 
 type VersionRow = {
@@ -42,10 +72,45 @@ function toVersion(row: VersionRow | undefined): DocumentSummary["version"] {
     status: row.status as NonNullable<DocumentSummary["version"]>["status"],
     message: row.error,
     // Only PDFs have real pages.
-    pages: row.mime_type === "application/pdf" ? row.page_count : null,
+    pages: row.mime_type === PDF ? row.page_count : null,
     bytes: row.size_bytes,
   };
 }
+
+const PDF = "application/pdf";
+
+/** A message as the database returns it. */
+type MessageRow = {
+  id: string;
+  role: Message["role"];
+  content: string;
+  message_sources: {
+    number: number;
+    page: number;
+    quote: string;
+    document_versions: {
+      is_current: boolean;
+      mime_type: string;
+      documents: { id: string; title: string };
+    };
+  }[];
+};
+
+const toMessage = (row: MessageRow): Message => ({
+  id: row.id,
+  role: row.role,
+  content: row.content,
+  sources: row.message_sources
+    .map(({ number, page, quote, document_versions: version }) => ({
+      number,
+      documentId: version.documents.id,
+      title: version.documents.title,
+      page: version.mime_type === PDF ? page : null,
+      quote,
+      outdated: !version.is_current,
+    }))
+    .sort((a, b) => a.number - b.number),
+});
 
 export function createBackend(config: Config): Backend {
   // Uses the person's own token, so Row Level Security limits every query to
@@ -90,6 +155,62 @@ export function createBackend(config: Config): Backend {
         createdAt: doc.created_at,
         version: toVersion(doc.document_versions[0]),
       }));
+    },
+
+    async search(token, question, vector, count) {
+      const { data, error } = await clientFor(token).rpc("search_chunks", {
+        query_text: question,
+        query_embedding: JSON.stringify(vector),
+        match_count: count,
+      });
+      if (error) throw new Error(`Search failed: ${error.code}`);
+      type Row = {
+        version_id: string;
+        title: string;
+        page: number;
+        content: string;
+      };
+      return (data as Row[]).map((row) => ({
+        versionId: row.version_id,
+        title: row.title,
+        page: row.page,
+        content: row.content,
+      }));
+    },
+
+    async listConversations(token) {
+      const { data, error } = await clientFor(token)
+        .from("conversations")
+        .select("id, title")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) throw new Error(`List chats failed: ${error.code}`);
+      return data as Conversation[];
+    },
+
+    async getMessages(token, id) {
+      const { data, error } = await clientFor(token)
+        .from("conversations")
+        .select(
+          "messages(id, role, content, message_sources(number, page, quote, document_versions(is_current, mime_type, documents(id, title))))",
+        )
+        .eq("id", id)
+        .order("created_at", { referencedTable: "messages" })
+        .maybeSingle();
+      if (error) throw new Error(`Read chat failed: ${error.code}`);
+      if (!data) return null;
+      return (data.messages as unknown as MessageRow[]).map(toMessage);
+    },
+
+    async findFile(token, documentId) {
+      const { data, error } = await clientFor(token)
+        .from("document_versions")
+        .select("storage_path")
+        .eq("document_id", documentId)
+        .eq("is_current", true)
+        .maybeSingle();
+      if (error) throw new Error(`Find file failed: ${error.code}`);
+      return (data?.storage_path as string | undefined) ?? null;
     },
   };
 }

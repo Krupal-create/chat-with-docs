@@ -2,7 +2,10 @@ import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
 import { requireUser } from "./auth.js";
+import { createAsk } from "./chat/groq.js";
+import { chatRoutes, type ChatTools } from "./chat/routes.js";
 import { missingKeys, type Config } from "./config.js";
+import { embed } from "./documents/embed.js";
 import { documentRoutes, MAX_MEGABYTES } from "./documents/routes.js";
 import { createStore, type PeopleStore } from "./documents/store.js";
 import { HttpError } from "./errors.js";
@@ -13,6 +16,7 @@ export function createApp(
   backend: Backend = createBackend(config),
   store: PeopleStore | null = createStore(config),
   onUpload: () => void = () => {},
+  chatTools: ChatTools = { ask: createAsk(config), embed },
 ) {
   const app = express();
 
@@ -31,6 +35,7 @@ export function createApp(
   });
 
   app.use("/api/documents", documentRoutes(backend, store, onUpload));
+  app.use("/api/chats", chatRoutes(backend, store, chatTools));
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
