@@ -127,8 +127,12 @@ use a stand-in for the AI, so they don't measure how often it answers well.
 - **No email confirmation.** Supabase's built-in email service is too limited
   for public sign-ups, and testers would get stuck. Before a real launch, add an
   email provider and turn confirmation on.
-- **A 3D sign-up page.** It gives a strong first impression. The cost is a larger download, so the 3D code loads after the
-  page, and the form works without it.
+- **A 3D sign-up page, an opening logo animation and moving smoke behind the
+  signed-in pages.** They give a strong first impression. The cost is a larger
+  download and some graphics work, so the 3D and smoke code loads after the page,
+  the smoke draws at half resolution and pauses in a hidden tab, and everything
+  works without them. People who ask their device for less motion get still
+  versions.
 - **Files are opened in a separate process** with limited memory and time, and
   without our API keys. A hostile or broken file can crash that process, but not
   the app. The cost is about a second more per file.
