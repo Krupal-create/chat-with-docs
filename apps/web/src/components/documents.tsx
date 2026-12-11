@@ -6,6 +6,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { Button } from "@/components/button";
 import { CloseIcon, SearchIcon, UploadIcon } from "@/components/icons";
@@ -21,6 +22,8 @@ import {
 const ACCEPT = ".pdf,.docx,.txt,.md,.csv";
 const MAX_MEGABYTES = 25;
 const PER_PAGE = 5;
+/** From this many documents, a button deletes them all at once. */
+const DELETE_ALL_FROM = 7;
 
 type Question = { id: number; file: File; existing: DocumentSummary };
 type Problem = { id: number; text: string };
@@ -192,6 +195,23 @@ export function Documents({ token }: { token: string }) {
     }
   }
 
+  /** Deletes every document, one at a time, showing how far it has got. */
+  async function removeAll(onStep: (done: number) => void) {
+    const all = documents ?? [];
+    let done = 0;
+    for (const doc of all) {
+      try {
+        await deleteDocument(token, doc.id);
+      } catch (reason) {
+        addProblem(`${doc.title}: ${(reason as Error).message}`);
+      }
+      onStep(++done);
+    }
+    setSearch("");
+    setPage(1);
+    await load();
+  }
+
   return (
     <section>
       <h1 className="font-display text-5xl font-semibold tracking-tight">
@@ -287,7 +307,11 @@ export function Documents({ token }: { token: string }) {
           }}
           found={matching.length}
           total={documents.length}
-        />
+        >
+          {documents.length >= DELETE_ALL_FROM && (
+            <DeleteAll count={documents.length} onDelete={removeAll} />
+          )}
+        </Search>
       )}
       {documents && documents.length > 0 && (
         <ul className="mt-2 divide-y divide-edge">
@@ -524,11 +548,14 @@ function Search({
   onChange,
   found,
   total,
+  children,
 }: {
   value: string;
   onChange: (value: string) => void;
   found: number;
   total: number;
+  /** Shown beside the count. */
+  children?: ReactNode;
 }) {
   const box = useRef<HTMLInputElement>(null);
   return (
@@ -565,11 +592,14 @@ function Search({
             </button>
           )}
         </div>
-        <p aria-live="polite" className="text-sm text-dusk tabular-nums">
-          {value.trim()
-            ? `${found} of ${total} ${total === 1 ? "document" : "documents"}`
-            : `${total} ${total === 1 ? "document" : "documents"}`}
-        </p>
+        <div className="flex items-center gap-4">
+          <p aria-live="polite" className="text-sm text-dusk tabular-nums">
+            {value.trim()
+              ? `${found} of ${total} ${total === 1 ? "document" : "documents"}`
+              : `${total} ${total === 1 ? "document" : "documents"}`}
+          </p>
+          {children}
+        </div>
       </div>
       {value.trim() && found === 0 && (
         <p className="mt-6 text-dusk">
@@ -634,5 +664,75 @@ function Pages({
         />
       </div>
     </nav>
+  );
+}
+
+/** Deletes every document, after asking first. */
+function DeleteAll({
+  count,
+  onDelete,
+}: {
+  count: number;
+  onDelete: (onStep: (done: number) => void) => Promise<void>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [done, setDone] = useState<number | null>(null);
+  return (
+    <>
+      <Button
+        label="Delete all"
+        look="danger"
+        className="min-h-11 px-5 text-sm shadow-lg shadow-danger/20 transition-all enabled:hover:-translate-y-px enabled:hover:shadow-danger/40"
+        onClick={() => setConfirming(true)}
+      />
+      {confirming && (
+        <Popup
+          title={`Delete all ${count} documents?`}
+          onClose={() => setConfirming(false)}
+        >
+          {(close) => (
+            <>
+              <p className="mt-3 text-dusk">
+                Every document, every older version, and every answer that used
+                them will be deleted. This can’t be undone.
+              </p>
+              {done !== null && (
+                <ProgressBar
+                  value={done / count}
+                  label="Deleting documents"
+                  className="mt-5"
+                />
+              )}
+              <div className="mt-7 flex flex-wrap justify-end gap-3">
+                <Button
+                  label="Keep them"
+                  look="outline"
+                  className="min-h-11 px-5"
+                  autoFocus
+                  disabled={done !== null}
+                  onClick={close}
+                />
+                <Button
+                  label={
+                    done === null
+                      ? `Delete all ${count}`
+                      : `Deleting ${Math.min(done + 1, count)} of ${count}…`
+                  }
+                  look="danger"
+                  disabled={done !== null}
+                  className="min-h-11 px-5"
+                  onClick={async () => {
+                    setDone(0);
+                    await onDelete(setDone);
+                    setDone(null);
+                    close();
+                  }}
+                />
+              </div>
+            </>
+          )}
+        </Popup>
+      )}
+    </>
   );
 }
