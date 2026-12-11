@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/button";
+import { PdfViewer } from "@/components/pdf-viewer";
 import { fileLink, type Message, type Source } from "@/lib/api";
 
 /** An answer, with the exact words behind each sentence. */
@@ -83,17 +84,19 @@ function SourceCard({
   picked: boolean;
 }) {
   const [error, setError] = useState("");
+  const [viewing, setViewing] = useState(false);
 
   async function open() {
+    // A PDF opens here, with the quoted words highlighted.
+    if (source.page) return setViewing(true);
     setError("");
     // Opened before waiting, or the browser would block it as a pop-up.
     const tab = window.open("about:blank", "_blank");
     if (tab) tab.opener = null;
     try {
       const link = await fileLink(token, source.documentId);
-      const page = source.page ? `#page=${source.page}` : "";
-      if (tab) tab.location.href = link + page;
-      else window.location.assign(link + page);
+      if (tab) tab.location.href = link;
+      else window.location.assign(link);
     } catch (reason) {
       tab?.close();
       setError((reason as Error).message);
@@ -123,6 +126,13 @@ function SourceCard({
           look="link"
           className="mt-2 min-h-11 text-sm"
           onClick={open}
+        />
+      )}
+      {viewing && (
+        <PdfViewer
+          token={token}
+          source={source}
+          onClose={() => setViewing(false)}
         />
       )}
       {error && (
