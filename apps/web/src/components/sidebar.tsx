@@ -9,13 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Brand } from "@/components/brand";
-import {
-  ChatIcon,
-  CloseIcon,
-  DocumentIcon,
-  MenuIcon,
-  SignOutIcon,
-} from "@/components/icons";
+import { ChatIcon, DocumentIcon, SignOutIcon } from "@/components/icons";
 
 export type View = "chat" | "documents";
 
@@ -60,12 +54,12 @@ export function Sidebar({
 }) {
   const wide = useWide();
   const opener = useRef<HTMLButtonElement>(null);
-  const closer = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLElement>(null);
   const showing = wide || open;
 
   useEffect(() => {
     if (wide || !open) return;
-    closer.current?.focus();
+    menu.current?.querySelector<HTMLElement>("nav button")?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onOpen(false);
     };
@@ -78,49 +72,76 @@ export function Sidebar({
 
   return (
     <>
-      <div className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-edge/70 bg-night/70 px-3 backdrop-blur-md lg:hidden">
+      {/* On a phone or tablet: the brand, and a button that opens the menu. */}
+      <div className="sticky top-0 z-[60] flex h-16 items-center gap-3 border-b border-white/10 bg-night/60 px-3 backdrop-blur-xl lg:hidden">
         <button
           ref={opener}
-          aria-label="Open menu"
+          aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           aria-controls="menu"
-          className="flex size-11 cursor-pointer items-center justify-center rounded-xl text-chalk transition-colors hover:bg-edge/60 focus-visible:outline-2 focus-visible:outline-signal"
-          onClick={() => onOpen(true)}
+          className={`group relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl ring-1 transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-signal ${open ? "bg-signal ring-signal" : "bg-white/5 ring-white/15 hover:bg-white/10"}`}
+          onClick={() => onOpen(!open)}
         >
-          <MenuIcon />
+          {/* Three lines that fold into a cross. */}
+          {[0, 1, 2].map((line) => (
+            <span
+              key={line}
+              aria-hidden
+              className={`absolute left-1/2 h-0.5 rounded-full bg-chalk transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                line === 0
+                  ? open
+                    ? "top-1/2 w-5 -translate-x-1/2 -translate-y-1/2 rotate-45"
+                    : "top-[0.875rem] w-5 -translate-x-1/2"
+                  : line === 1
+                    ? open
+                      ? "top-1/2 w-0 -translate-x-1/2 -translate-y-1/2 opacity-0"
+                      : "top-1/2 w-3.5 -translate-x-[0.625rem] -translate-y-1/2"
+                    : open
+                      ? "top-1/2 w-5 -translate-x-1/2 -translate-y-1/2 -rotate-45"
+                      : "bottom-[0.875rem] w-5 -translate-x-1/2"
+              }`}
+            />
+          ))}
         </button>
-        <Brand className="truncate" />
+        <Brand />
       </div>
 
       <div
         aria-hidden
-        className={`fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px] transition-opacity duration-300 lg:hidden ${open ? "" : "pointer-events-none opacity-0"}`}
+        className={`fixed inset-x-0 top-16 bottom-0 z-40 bg-black/50 backdrop-blur-[3px] transition-opacity duration-300 lg:hidden ${open ? "" : "pointer-events-none opacity-0"}`}
         onClick={() => onOpen(false)}
       />
 
       <aside
+        ref={menu}
         id="menu"
         aria-label="Menu"
         inert={!showing}
-        className={`fixed inset-y-0 left-0 z-50 flex w-[min(20rem,86vw)] flex-col border-r border-edge/70 bg-night/95 px-4 pt-4 pb-5 backdrop-blur-md lg:bg-night/45 transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:sticky lg:top-0 lg:z-10 lg:h-svh lg:w-72 lg:shrink-0 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
+        className={`fixed top-16 bottom-0 left-0 z-50 flex w-[min(21rem,88vw)] flex-col rounded-tr-3xl border-r border-white/10 bg-night/80 px-4 pt-5 pb-5 shadow-2xl shadow-black/60 backdrop-blur-2xl transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:sticky lg:top-0 lg:z-10 lg:h-svh lg:w-72 lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:bg-night/45 lg:pt-4 lg:shadow-none ${open ? "menu-open translate-x-0" : "-translate-x-[calc(100%+2rem)]"}`}
       >
-        <div className="flex min-h-11 items-center justify-between gap-2 px-2 pt-1 pb-8">
+        <div className="hidden min-h-11 items-center px-2 pt-1 pb-8 lg:flex">
           <Brand className="leading-snug" />
-          <button
-            ref={closer}
-            aria-label="Close menu"
-            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-dusk transition-colors hover:bg-edge/60 hover:text-white focus-visible:outline-2 focus-visible:outline-signal lg:hidden"
-            onClick={() => onOpen(false)}
-          >
-            <CloseIcon />
-          </button>
         </div>
-        <SlidingNav view={view} onChange={onChange} />
-        <div ref={slot} className="mt-8 min-h-0 flex-1 overflow-y-auto" />
-        <div className="mt-5 border-t border-edge pt-5">
-          <p className="truncate px-3 text-sm text-dusk" title={email}>
-            {email}
-          </p>
+        <div className="menu-item">
+          <SlidingNav view={view} onChange={onChange} />
+        </div>
+        <div
+          ref={slot}
+          className="menu-item mt-8 min-h-0 flex-1 overflow-y-auto"
+        />
+        <div className="menu-item mt-5">
+          <div className="glass flex items-center gap-3 rounded-2xl p-3">
+            <span
+              aria-hidden
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-signal font-semibold text-white uppercase"
+            >
+              {email.slice(0, 1)}
+            </span>
+            <p className="min-w-0 flex-1 truncate text-sm" title={email}>
+              <span className="block text-xs text-dusk">Signed in as</span>
+              {email}
+            </p>
+          </div>
           <button
             className="mt-3 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 font-medium text-dusk transition-colors duration-200 hover:bg-alarm/10 hover:text-alarm focus-visible:outline-2 focus-visible:outline-signal"
             onClick={onSignOut}
