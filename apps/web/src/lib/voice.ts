@@ -110,7 +110,7 @@ export function speak(text: string): Promise<void> {
     };
     reading = parts.map((part, index) => {
       const line = new SpeechSynthesisUtterance(part);
-      line.lang = language();
+      line.lang = navigator.language || "en-US";
       line.rate = 1.02;
       line.onerror = finish;
       if (index === parts.length - 1) line.onend = finish;
