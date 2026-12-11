@@ -12,7 +12,7 @@ const PLUSES = [
   [52, 5],
 ];
 
-/** Drifting smoke behind the signed-in pages, with a few faint guide marks. */
+/** Drifting smoke behind the signed-in pages, with a few faint plus marks. */
 export function Backdrop() {
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -43,28 +43,6 @@ export function Backdrop() {
         ref={canvas}
         className="size-full opacity-0 transition-opacity duration-1000"
       />
-      <svg
-        viewBox="0 0 100 100"
-        className="absolute top-1/2 left-[56%] size-[84vmin] -translate-1/2 overflow-visible"
-      >
-        <circle
-          cx="50"
-          cy="50"
-          r="50"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="0.12"
-          opacity="0.13"
-        />
-        <g fill="currentColor" opacity="0.4">
-          <circle cx="85.4" cy="14.6" r="0.7" />
-          <circle cx="14.6" cy="85.4" r="0.7" />
-        </g>
-      </svg>
-      <div className="absolute inset-x-[4%] top-1/2 h-px bg-chalk/8">
-        <span className="absolute -top-[3px] -left-[3px] size-[7px] rounded-full bg-chalk/35" />
-        <span className="absolute -top-[3px] -right-[3px] size-[7px] rounded-full bg-chalk/35" />
-      </div>
       {PLUSES.map(([x, y]) => (
         <span
           key={`${x}-${y}`}
