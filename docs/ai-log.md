@@ -48,6 +48,11 @@ tenancy agreement shown on it is invented.
     smooth hovering and on chnage smoooth sliding highlight in document delete
     warning should come as popup not below"
 
+18. A list of UI changes: no logo, the app name sliding to the middle when the
+    form opens, spinners, a wake-up progress bar, upload progress, a sign-out
+    popup, a typing animation, highlighted quotes in the PDF, and a
+    hamburger menu on small screens.
+
 ## Where the AI was wrong
 
 Real cases only: what the AI said, what was true, and how it was caught.

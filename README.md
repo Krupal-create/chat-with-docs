@@ -77,14 +77,14 @@ ASK     Next.js -> Express -> search this user's latest documents only
 | They said | What the app does |
 |---|---|
 | A wrong answer is worse than no answer | Every sentence needs a quote that our code finds in the document, then a second check. Otherwise it is not shown |
-| I need to see where each answer came from | Shows the file, page and exact words, with a button to open that page |
+| I need to see where each answer came from | Shows the file, page and exact words; opens the PDF page with those words highlighted |
 | My documents are private | Row Level Security in the database, and searches run as the signed-in user |
 | No answers from the old version | Only the latest version is searched, from the moment it is uploaded |
 | Long PDFs full of tables | Read in the background; every piece of a table keeps its headers |
 | Documents written by other people | Text that gives orders to an AI is removed in code before the AI sees it, and the person is warned; answers are plain text; files open in a separate process |
 | Deleted means gone | Removes the file, its text, and every answer that quoted it |
 
-168 automated tests cover this, including the privacy rules on a real Postgres.
+170 automated tests cover this, including the privacy rules on a real Postgres.
 The live site was also tested by hand with files made to trip it up. The tests
 use a stand-in for the AI, so they don't measure how often it answers well.
 
