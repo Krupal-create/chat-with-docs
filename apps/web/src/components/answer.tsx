@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/button";
+import { DocumentIcon } from "@/components/icons";
 import { PdfViewer } from "@/components/pdf-viewer";
 import { fileLink, type Message, type Source } from "@/lib/api";
 
@@ -106,25 +107,31 @@ function SourceCard({
   return (
     <li
       id={id}
-      className={`scroll-mb-32 rounded-2xl border p-5 transition-colors ${picked ? "border-signal bg-signal/10" : "border-edge"}`}
+      className={`glass scroll-mb-32 rounded-3xl p-5 transition-all duration-300 sm:p-6 ${picked ? "!border-signal/70 ring-2 ring-signal/35" : ""}`}
     >
-      <p className="text-sm">
-        <span className="font-semibold break-words">
-          {source.number}. {source.title}
+      <div className="flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-signal/20 text-signal-soft ring-1 ring-signal/40">
+          <DocumentIcon />
         </span>
-        <span className="text-dusk">
-          {source.page ? `, page ${source.page}` : ""}
-          {source.outdated ? ", older version" : ""}
-        </span>
-      </p>
-      <blockquote className="mt-2 break-words text-dusk">
+        <p className="min-w-0 pt-0.5 text-sm leading-snug">
+          <span className="block font-semibold break-words text-chalk">
+            {source.title}
+          </span>
+          <span className="text-dusk">
+            Source {source.number}
+            {source.page ? `, page ${source.page}` : ""}
+            {source.outdated ? ", older version" : ""}
+          </span>
+        </p>
+      </div>
+      {/* The quote, marked as it is on the page. */}
+      <blockquote className="mt-4 border-l-2 border-[#ffd84a]/80 pl-4 break-words text-chalk/90">
         “{source.quote}”
       </blockquote>
       {!source.outdated && (
         <Button
           label={source.page ? `Open page ${source.page}` : "Open file"}
-          look="link"
-          className="mt-2 min-h-11 text-sm"
+          className="mt-5 min-h-11 px-5 text-sm"
           onClick={open}
         />
       )}
@@ -136,7 +143,7 @@ function SourceCard({
         />
       )}
       {error && (
-        <p role="alert" className="text-sm text-alarm">
+        <p role="alert" className="mt-3 text-sm text-alarm">
           {error}
         </p>
       )}

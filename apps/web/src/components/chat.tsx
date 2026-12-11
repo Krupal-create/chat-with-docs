@@ -217,7 +217,7 @@ export function Chat({
 
 function Question({ text }: { text: string }) {
   return (
-    <p className="max-w-[85%] self-end rounded-3xl bg-edge/60 px-5 py-3 break-words whitespace-pre-wrap">
+    <p className="max-w-[85%] self-end rounded-3xl rounded-br-lg border border-signal/45 bg-signal/25 px-5 py-3 break-words whitespace-pre-wrap shadow-lg shadow-black/30 backdrop-blur-md">
       {text}
     </p>
   );
@@ -228,7 +228,7 @@ function Typing() {
   return (
     <div
       role="status"
-      className="flex w-fit items-center gap-1.5 rounded-3xl bg-edge/50 px-5 py-4"
+      className="glass flex w-fit items-center gap-1.5 rounded-3xl px-5 py-4"
     >
       <span className="sr-only">
         Reading your documents and checking the answer
