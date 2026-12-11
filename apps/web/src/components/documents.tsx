@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/button";
-import { CloseIcon, SearchIcon } from "@/components/icons";
+import { CloseIcon, SearchIcon, UploadIcon } from "@/components/icons";
 import { Popup } from "@/components/popup";
 import { Loading, ProgressBar } from "@/components/progress";
 import {
@@ -45,6 +45,7 @@ export function Documents({ token }: { token: string }) {
   const [search, setSearch] = useState("");
   const typed = useDeferredValue(search.trim().toLowerCase());
   const picker = useRef<HTMLInputElement>(null);
+  const addFilesRef = useRef<(files: File[]) => void>(() => {});
   // Set while picking a newer version of one document.
   const replacing = useRef<DocumentSummary | null>(null);
 
@@ -101,6 +102,45 @@ export function Documents({ token }: { token: string }) {
     }
   }
 
+  // Files can be dropped anywhere on the page, not only on the box.
+  useEffect(() => {
+    let depth = 0;
+    const hasFiles = (event: DragEvent) =>
+      event.dataTransfer?.types.includes("Files") ?? false;
+    const onEnter = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      depth++;
+      setDragging(true);
+    };
+    const onOver = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    };
+    const onLeave = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setDragging(false);
+    };
+    const onDrop = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      depth = 0;
+      setDragging(false);
+      addFilesRef.current(Array.from(event.dataTransfer?.files ?? []));
+    };
+    window.addEventListener("dragenter", onEnter);
+    window.addEventListener("dragover", onOver);
+    window.addEventListener("dragleave", onLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragenter", onEnter);
+      window.removeEventListener("dragover", onOver);
+      window.removeEventListener("dragleave", onLeave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, []);
+
   async function addFiles(files: File[]) {
     setProblems([]);
     for (const file of files) {
@@ -116,6 +156,8 @@ export function Documents({ token }: { token: string }) {
       else await upload(file);
     }
   }
+
+  addFilesRef.current = (files) => void addFiles(files);
 
   function answer(question: Question, replace: boolean) {
     setQuestions((now) => now.filter(({ id }) => id !== question.id));
@@ -140,32 +182,25 @@ export function Documents({ token }: { token: string }) {
   }
 
   return (
-    <section
-      onDragOver={(event) => {
-        event.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-          setDragging(false);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setDragging(false);
-        void addFiles(Array.from(event.dataTransfer.files));
-      }}
-    >
+    <section>
       <h1 className="font-display text-5xl font-semibold tracking-tight">
         Your documents
       </h1>
 
       <div
-        className={`mt-8 rounded-2xl border border-dashed px-6 py-10 text-center transition-colors ${dragging ? "border-signal bg-signal/15" : "border-edge"}`}
+        className={`glass mt-8 rounded-3xl px-6 py-10 text-center transition-all duration-300 ${dragging ? "scale-[1.01] !border-signal !bg-signal/20 ring-4 ring-signal/30" : ""}`}
       >
-        <p className="text-lg">Drop files here, or</p>
+        <span
+          className={`mx-auto grid size-14 place-items-center rounded-2xl bg-signal/20 text-signal-soft ring-1 ring-signal/40 transition-transform duration-300 ${dragging ? "-translate-y-1 scale-110" : ""}`}
+        >
+          <UploadIcon />
+        </span>
+        <p className="mt-4 text-lg font-medium">
+          {dragging ? "Drop to upload" : "Drag files here, or"}
+        </p>
         <Button
           label="Choose files"
-          className="mt-4 h-12 px-7"
+          className={`mt-4 h-12 px-7 transition-opacity ${dragging ? "opacity-0" : ""}`}
           onClick={() => pick(null)}
         />
         <p className="mt-4 text-sm text-dusk">
@@ -273,6 +308,8 @@ function Row({
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { version } = doc;
+  // A new version waits until this one has been read, or has failed.
+  const settled = version?.status === "ready" || version?.status === "failed";
 
   const details = version
     ? [
@@ -290,10 +327,10 @@ function Row({
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-64">
           <p className="font-semibold break-words">{doc.title}</p>
-          <p className="mt-1 text-sm text-dusk">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-dusk">
             <Status version={version} />
-            {details && `, ${details}`}
-          </p>
+            {details && <span>{details}</span>}
+          </div>
           {version?.message && (
             <p
               className={`mt-1 text-sm ${version.status === "failed" ? "text-alarm" : "text-dusk"}`}
@@ -308,6 +345,8 @@ function Row({
             look="outline"
             className="min-h-11 px-4"
             aria-label={`Upload a new version of ${doc.title}`}
+            title={settled ? undefined : "Available once this one is ready"}
+            disabled={!settled}
             onClick={onReplace}
           />
           <Button
@@ -360,16 +399,45 @@ function Row({
   );
 }
 
+const PILL =
+  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1";
+
 function Status({ version }: { version: DocumentSummary["version"] }) {
   switch (version?.status) {
     case "ready":
-      return <span className="text-chalk">Ready</span>;
+      return (
+        <span
+          className={`${PILL} bg-emerald-400/15 text-emerald-300 ring-emerald-400/35`}
+        >
+          <span className="size-1.5 rounded-full bg-emerald-300" />
+          Ready
+        </span>
+      );
     case "failed":
-      return <span className="text-alarm">Can’t be used</span>;
+      return (
+        <span className={`${PILL} bg-alarm/15 text-alarm ring-alarm/35`}>
+          <span className="size-1.5 rounded-full bg-alarm" />
+          Can’t be used
+        </span>
+      );
     case "processing":
-      return <>Being read now</>;
+      return (
+        <span
+          className={`${PILL} bg-amber-300/15 text-amber-200 ring-amber-300/35`}
+        >
+          <span className="size-1.5 animate-pulse rounded-full bg-amber-300" />
+          Being read now
+        </span>
+      );
     default:
-      return <>Waiting to be read</>;
+      return (
+        <span
+          className={`${PILL} bg-signal/15 text-signal-soft ring-signal/35`}
+        >
+          <span className="size-1.5 animate-pulse rounded-full bg-signal-soft" />
+          Waiting to be read
+        </span>
+      );
   }
 }
 

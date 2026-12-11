@@ -8,14 +8,14 @@ const PER_LETTER = 35;
 const symbol = () => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
 
 const PILL =
-  "rounded-full font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal disabled:opacity-60";
+  "rounded-full font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal disabled:cursor-not-allowed disabled:opacity-45";
 
 const STYLES = {
   /** Only for "Create account": turns white, and spells its label out. */
-  signature: `${PILL} bg-signal text-white enabled:hover:bg-white enabled:hover:text-signal disabled:cursor-wait`,
-  solid: `${PILL} bg-signal text-white enabled:hover:bg-signal-deep disabled:cursor-wait`,
+  signature: `${PILL} bg-signal text-white enabled:hover:bg-white enabled:hover:text-signal`,
+  solid: `${PILL} bg-signal text-white enabled:hover:bg-signal-deep`,
   outline: `${PILL} border border-edge text-chalk enabled:hover:border-dusk enabled:hover:bg-edge/60`,
-  danger: `${PILL} bg-danger text-white enabled:hover:bg-danger-deep disabled:cursor-wait`,
+  danger: `${PILL} bg-danger text-white enabled:hover:bg-danger-deep`,
   dangerOutline: `${PILL} border border-edge text-chalk enabled:hover:border-alarm enabled:hover:bg-alarm/10 enabled:hover:text-alarm`,
   link: "font-medium underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-soft hover:decoration-signal-soft focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal",
 };
