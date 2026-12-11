@@ -6,14 +6,16 @@ import { flushSync } from "react-dom";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/button";
 import { PasswordField } from "@/components/password-field";
+import { Showcase } from "@/components/showcase";
 
 const FIELD =
   "block h-12 w-full rounded-lg border border-edge bg-night/70 px-4 text-base text-chalk focus:border-signal focus:outline-2 focus:outline-signal";
 const CLOSED =
   "top-[2.375rem] left-5 translate-x-0 scale-100 sm:top-[2.875rem] sm:left-10";
 // The form covers the right 42rem on a computer, and everything on a phone.
+// On a computer the name sits above the example in the free space.
 const OPEN =
-  "top-[6.5rem] left-1/2 -translate-x-1/2 scale-125 lg:top-1/2 lg:left-[calc((100vw-42rem)/2)] lg:scale-[1.6] xl:scale-[2.1] 2xl:scale-[2.6]";
+  "top-[6.5rem] left-1/2 -translate-x-1/2 scale-125 lg:top-[calc(50%-15.5rem)] lg:left-[calc((100vw-42rem)/2)] lg:scale-[1.5] xl:scale-[1.8] 2xl:scale-[2.1] [@media(min-width:1024px)_and_(max-height:780px)]:top-[calc(50%-13.5rem)]";
 const TITLE = "font-display font-semibold tracking-[-0.03em] text-balance";
 
 export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
@@ -120,7 +122,7 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
         inert={open}
         className={`transition-opacity duration-500 motion-reduce:transition-none ${open ? "opacity-0" : ""}`}
       >
-        <header className="fixed inset-x-0 top-0 z-10 flex items-center justify-end bg-linear-to-b from-night from-40% to-transparent px-5 pt-4 pb-8 sm:px-10 sm:pt-6 sm:pb-12">
+        <header className="fixed inset-x-0 top-0 z-10 hidden items-center justify-end bg-linear-to-b from-night from-40% to-transparent px-5 pt-4 pb-8 sm:px-10 sm:pt-6 sm:pb-12 lg:flex">
           <Button
             label="Sign in"
             className="min-h-11 px-5"
@@ -138,12 +140,26 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
             Ask your documents a question. Get the answer, and the page it came
             from.
           </p>
-          <Button
-            label="Create account"
-            look="signature"
-            className="mt-9 h-13 px-7 text-lg"
-            onClick={() => openForm("sign-up")}
-          />
+          <div className="mt-9 flex w-full max-w-xs flex-col items-stretch gap-4 lg:w-auto lg:max-w-none lg:items-center">
+            <Button
+              label="Create account"
+              look="signature"
+              className="h-13 px-7 text-lg"
+              onClick={() => openForm("sign-up")}
+            />
+            {/* On a phone or tablet, signing in sits right under it. */}
+            <div className="flex flex-col gap-4 lg:hidden">
+              <p className="flex items-center gap-4 text-sm text-dusk before:h-px before:flex-1 before:bg-chalk/20 after:h-px after:flex-1 after:bg-chalk/20">
+                Already have an account?
+              </p>
+              <Button
+                label="Sign in"
+                look="outline"
+                className="h-13 border-chalk/40 bg-night/60 px-7 text-lg backdrop-blur-md"
+                onClick={() => openForm("sign-in")}
+              />
+            </div>
+          </div>
         </main>
       </div>
 
@@ -153,6 +169,11 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
       >
         <Brand />
       </p>
+
+      {/* An example of the app, in the free space beside the form. */}
+      <div className="pointer-events-none fixed inset-y-0 left-0 z-10 hidden w-[calc(100vw-42rem)] items-center justify-center px-10 pt-24 lg:flex [@media(max-height:780px)]:pt-20">
+        <Showcase playing={open} />
+      </div>
 
       <div className="pointer-events-none fixed inset-0 z-20 overflow-clip">
         <div
@@ -220,7 +241,6 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
               label={
                 busy ? "Please wait…" : isNew ? "Create account" : "Sign in"
               }
-              look={isNew ? "signature" : "solid"}
               disabled={busy}
               className="mt-6 h-12 w-full"
             />
