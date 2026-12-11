@@ -53,6 +53,10 @@ const OFF =
 
 export const saysOff = (text: string) => OFF.test(text);
 
+/** Words that may be the start of "turn off voice": not typed meanwhile. */
+const MAYBE_OFF =
+  /^(?:please\s+)?(?:(?:turn|switch|shut)(?:\s+(?:off|of)\b.*)?|stop(?:\s+listening)?|(?:voice|assistant)(?:\s+off)?)$/i;
+
 /** "Hi Chat", "Hey chat", "Hello, Chat"… and what was said after it. */
 const WAKE = /\b(?:hi|hey|hello|hai)[\s,.!]*(?:chat|chad|chap)\b[\s,.!?]*/i;
 
@@ -63,10 +67,14 @@ export function afterWakeWords(text: string): string | null {
 
 /** An answer as it should sound: without the [1] source numbers. */
 export function speakable(text: string): string {
-  return text
-    .replace(/\s*\[\d+\]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    text
+      // The note about a tricky document is for reading, not for hearing.
+      .replace(/I ignored part of [^\n]*?control the answers\./g, "")
+      .replace(/\s*\[\d+\]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 // Kept here while speaking: Chrome forgets to say it has finished when the
@@ -182,11 +190,29 @@ export class Voice {
     this.on = on;
     this.error = "";
     this.events.switched(on);
-    if (on) {
-      if (this.state === "off") this.wait();
-    } else if (this.state === "waiting" || this.state === "listening")
+    if (on) void this.start();
+    else if (this.state === "waiting" || this.state === "listening")
       this.stop();
     else this.events.change();
+  }
+
+  /** Asks for the microphone, so the browser shows its question again. */
+  private async start() {
+    this.events.change();
+    try {
+      const stream = await navigator.mediaDevices?.getUserMedia({
+        audio: true,
+      });
+      stream?.getTracks().forEach((track) => track.stop());
+    } catch (reason) {
+      const missing = (reason as Error).name === "NotFoundError";
+      return this.fail(
+        missing
+          ? "Voice is off: no microphone was found."
+          : "Voice is off: the microphone is blocked. Allow it in the site settings, by the web address, then switch this on.",
+      );
+    }
+    if (this.on && this.state === "off") this.wait();
   }
 
   /** The microphone button: listens for one question, or sends it now. */
@@ -257,6 +283,8 @@ export class Voice {
       void speak("Voice assistant off.");
       return;
     }
+    // Perhaps "turn off voice" on its way: wait before typing it.
+    if (!done && MAYBE_OFF.test(text)) return;
 
     let words = text;
     this.loose = false;
@@ -392,5 +420,7 @@ export class Voice {
     this.events.switched(false);
     this.error = message;
     this.stop();
+    // The browser has already stopped listening, so nothing is closing.
+    this.ending = false;
   }
 }
