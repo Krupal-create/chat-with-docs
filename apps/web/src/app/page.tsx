@@ -3,6 +3,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { AuthForm } from "@/components/auth-form";
+import { Intro } from "@/components/intro";
 import { Loading } from "@/components/progress";
 import { Workspace } from "@/components/workspace";
 import { wakeServer } from "@/lib/api";
@@ -30,16 +31,24 @@ export default function Home() {
       </p>
     );
   }
-  if (session === undefined) {
-    return (
-      <div className="flex min-h-svh">
-        <Loading />
-      </div>
-    );
-  }
-  if (!session) return <AuthForm supabase={supabase} />;
-  // The key clears everything on screen when a different person signs in.
+  const ready = session !== undefined;
   return (
-    <Workspace key={session.user.id} supabase={supabase} session={session} />
+    <>
+      <Intro ready={ready} />
+      {!ready ? (
+        <div className="flex min-h-svh">
+          <Loading />
+        </div>
+      ) : !session ? (
+        <AuthForm supabase={supabase} />
+      ) : (
+        // The key clears everything on screen when a different person signs in.
+        <Workspace
+          key={session.user.id}
+          supabase={supabase}
+          session={session}
+        />
+      )}
+    </>
   );
 }

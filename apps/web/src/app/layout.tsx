@@ -11,7 +11,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // data-intro hides the brand until the opening animation puts it in place.
+    <html lang="en" data-intro="">
       <body className="bg-night text-chalk antialiased">{children}</body>
     </html>
   );
