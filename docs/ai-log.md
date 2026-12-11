@@ -71,7 +71,6 @@ tenancy agreement shown on it is invented.
     chnage"
 27. "now let us proceed with testing", then "this come after i refresh once i
     upload new version without refresh should be updated" (case 8 below).
-28. "give entire script text of the video in detail"
 
 ## Prompts inside the app (sent to Groq)
 
