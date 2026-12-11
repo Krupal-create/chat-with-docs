@@ -72,3 +72,11 @@ export const MicIcon = icon(
 export const StopIcon = icon(
   <rect x="7" y="7" width="10" height="10" rx="2" />,
 );
+
+export const MoreIcon = icon(
+  <>
+    <circle cx="5.5" cy="12" r="1.4" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+    <circle cx="18.5" cy="12" r="1.4" fill="currentColor" />
+  </>,
+);

@@ -125,6 +125,19 @@ export async function getChat(token: string, id: string): Promise<Message[]> {
   return (await request(`/api/chats/${id}`, token)).messages;
 }
 
+/** Gives a chat a new name, saved for next time. */
+export async function renameChat(
+  token: string,
+  id: string,
+  title: string,
+): Promise<void> {
+  await request(`/api/chats/${id}`, token, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+}
+
 export async function deleteChat(token: string, id: string): Promise<void> {
   await request(`/api/chats/${id}`, token, { method: "DELETE" });
 }
