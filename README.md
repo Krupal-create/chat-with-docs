@@ -82,9 +82,13 @@ ASK     Next.js -> Express -> search this user's latest documents only
 | No answers from the old version | Only the latest version is searched, from the moment it is uploaded |
 | Long PDFs full of tables | Read in the background; every piece of a table keeps its headers |
 | Documents written by other people | Text that gives orders to an AI is removed in code before the AI sees it, and the person is warned; answers are plain text; files open in a separate process |
-| Deleted means gone | Removes the file, its text, and every answer that quoted it |
+| Deleted means gone | Removes the file, its text, and every answer that quoted it; the open chat updates at once |
 
-170 automated tests cover this, including the privacy rules on a real Postgres.
+Also in the app: search, pages of five and "Delete all" for documents; rename
+or delete past chats; and a voice assistant ("Hi Chat") that types the
+question as it is spoken and reads the answer aloud.
+
+173 automated tests cover this, including the privacy rules on a real Postgres.
 The live site was also tested by hand with files made to trip it up. The tests
 use a stand-in for the AI, so they don't measure how often it answers well.
 
@@ -184,7 +188,10 @@ use a stand-in for the AI, so they don't measure how often it answers well.
 3. **Rate limits.** The free Groq plan is shared by all users, so a few busy
    users can slow everyone down.
 4. **Outside providers.** Document passages are sent to Groq to write answers.
-   Zero Data Retention is turned on there.
+   Zero Data Retention is turned on there. With voice on, Chrome and Edge send
+   the microphone audio to their own speech services.
+5. **Voice in a noisy room.** A browser cannot tell voices apart, so after
+   "Hi Chat" someone nearby can be typed into the question.
 
 ## AI setup
 

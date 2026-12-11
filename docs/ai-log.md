@@ -87,3 +87,17 @@ Real cases only: what the AI said, what was true, and how it was caught.
    site. The lesson: one pass proves little, because the model's answers vary,
    and a rule written in a prompt is a request, not a guarantee. Such text is now
    removed in code before the model sees it, and the person is warned.
+7. **Voice that "worked" only with a stand-in microphone.** The AI tested the
+   voice assistant with a fake microphone in a headless browser and reported
+   every step as passing. In real Chrome it cut questions off at the first
+   breath, because Chrome marks words as final at any short pause; it threw
+   away one-word questions like "rent" as noise; and it listened for US English
+   from someone in India. Caught by the owner trying it out loud. Fix: wait for
+   a one-second pause, listen for Indian English in India, and only act after
+   "Hi Chat" or the mic button. The lesson matches case 6: a stand-in shows
+   the code does what was planned, not that the plan suits real speech.
+8. **Answers marked "older version" only after a reload.** The AI kept the open
+   chat in memory to make switching tabs fast, and never refreshed it when a
+   document changed. Its tests checked each page on its own, so they passed.
+   Caught by the owner uploading a new version and returning to the chat. The
+   chat now reloads when any document is replaced, finished or deleted.
