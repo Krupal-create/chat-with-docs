@@ -18,11 +18,14 @@ const LONGEST = 1000;
 export function Chat({
   token,
   slot,
+  onNavigate,
   onAddDocuments,
 }: {
   token: string;
   /** The place in the sidebar for past chats. */
   slot: HTMLElement | null;
+  /** Closes the menu on a small screen. */
+  onNavigate: () => void;
   onAddDocuments: () => void;
 }) {
   const [chats, setChats] = useState<ChatSummary[]>([]);
@@ -118,15 +121,21 @@ export function Chat({
           <PastChats
             chats={chats}
             current={current}
-            onNew={startNew}
-            onOpen={open}
+            onNew={() => {
+              startNew();
+              onNavigate();
+            }}
+            onOpen={(id) => {
+              void open(id);
+              onNavigate();
+            }}
             onDelete={remove}
           />,
           slot,
         )}
 
-      <main className="flex min-w-0 flex-1 flex-col px-5 sm:px-6">
-        <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 py-10">
+      <main className="flex min-w-0 flex-1 flex-col px-4 sm:px-8">
+        <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 py-8 sm:py-10">
           {empty && (
             <div className="my-auto py-10">
               <h1 className="font-display text-5xl font-semibold tracking-tight text-balance">
@@ -153,9 +162,7 @@ export function Chat({
             ),
           )}
           {asking && <Question text={asking} />}
-          <p role="status" className="text-dusk empty:hidden">
-            {asking ? "Reading your documents and checking the answer…" : ""}
-          </p>
+          {asking && <Typing />}
           <div role="alert" className="empty:hidden">
             {error && (
               <>
@@ -174,7 +181,7 @@ export function Chat({
         </div>
 
         <form
-          className="sticky bottom-0 mx-auto w-full max-w-2xl bg-night pb-5"
+          className="sticky bottom-0 mx-auto w-full max-w-4xl bg-night pb-4 sm:pb-6"
           onSubmit={(event) => {
             event.preventDefault();
             void ask();
@@ -223,6 +230,28 @@ function Question({ text }: { text: string }) {
   );
 }
 
+/** Three dots, while the answer is being written and checked. */
+function Typing() {
+  return (
+    <div
+      role="status"
+      className="flex w-fit items-center gap-1.5 rounded-3xl bg-edge/50 px-5 py-4"
+    >
+      <span className="sr-only">
+        Reading your documents and checking the answer
+      </span>
+      {[0, 1, 2].map((dot) => (
+        <span
+          key={dot}
+          aria-hidden
+          className="typing-dot size-2 rounded-full bg-chalk"
+          style={{ animationDelay: `${dot * 0.16}s` }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function PastChats({
   chats,
   current,
@@ -236,16 +265,13 @@ function PastChats({
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
-  // Open on a computer. On a phone it would cover the chat.
-  const [shown, setShown] = useState(
-    () => matchMedia("(min-width: 1024px)").matches,
-  );
+  const [shown, setShown] = useState(true);
   return (
     <div className="px-1 pt-2 pb-1 lg:pt-1">
       <Button
         label="New chat"
         look="outline"
-        className="min-h-11 px-5 lg:w-full"
+        className="min-h-11 w-full px-5"
         onClick={onNew}
       />
       {chats.length > 0 && (

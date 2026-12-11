@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { Popup } from "@/components/popup";
+import { Loading, ProgressBar } from "@/components/progress";
 import {
   deleteDocument,
   listDocuments,
@@ -15,6 +16,7 @@ const MAX_MEGABYTES = 25;
 
 type Question = { id: number; file: File; existing: DocumentSummary };
 type Problem = { id: number; text: string };
+type Upload = { id: number; name: string; share: number };
 
 let nextId = 0;
 
@@ -28,7 +30,7 @@ function size(bytes: number) {
 export function Documents({ token }: { token: string }) {
   const [documents, setDocuments] = useState<DocumentSummary[] | null>(null);
   const [error, setError] = useState("");
-  const [uploading, setUploading] = useState<string[]>([]);
+  const [uploads, setUploads] = useState<Upload[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [problems, setProblems] = useState<Problem[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -67,14 +69,19 @@ export function Documents({ token }: { token: string }) {
   }
 
   async function upload(file: File, replaces?: string) {
-    setUploading((now) => [...now, file.name]);
+    const id = nextId++;
+    setUploads((now) => [...now, { id, name: file.name, share: 0 }]);
     try {
-      await uploadDocument(token, file, replaces);
+      await uploadDocument(token, file, replaces, (share) =>
+        setUploads((now) =>
+          now.map((item) => (item.id === id ? { ...item, share } : item)),
+        ),
+      );
       await load();
     } catch (reason) {
       addProblem(`${file.name}: ${(reason as Error).message}`);
     } finally {
-      setUploading((now) => now.filter((_, i) => i !== now.indexOf(file.name)));
+      setUploads((now) => now.filter((item) => item.id !== id));
     }
   }
 
@@ -165,13 +172,27 @@ export function Documents({ token }: { token: string }) {
         />
       </div>
 
-      <div role="status">
-        {uploading.map((name, index) => (
-          <p key={`${name}${index}`} className="mt-4 text-dusk">
-            Uploading {name}…
-          </p>
-        ))}
-      </div>
+      {uploads.length > 0 && (
+        <ul aria-label="Uploads" className="mt-6 space-y-3">
+          {uploads.map((item) => (
+            <li key={item.id} className="rounded-2xl border border-edge p-4">
+              <div className="flex items-baseline justify-between gap-4 text-sm">
+                <span className="truncate font-medium">{item.name}</span>
+                <span className="shrink-0 text-dusk tabular-nums">
+                  {item.share < 1
+                    ? `Uploading ${Math.round(item.share * 100)}%`
+                    : "Saving…"}
+                </span>
+              </div>
+              <ProgressBar
+                value={item.share}
+                label={`Uploading ${item.name}`}
+                className="mt-3"
+              />
+            </li>
+          ))}
+        </ul>
+      )}
       <div role="alert">
         {[...(error ? [{ id: -1, text: error }] : []), ...problems].map(
           ({ id, text }) => (
@@ -205,9 +226,9 @@ export function Documents({ token }: { token: string }) {
       ))}
 
       {!documents && !error && (
-        <p role="status" className="mt-8 text-dusk">
-          Loading…
-        </p>
+        <div className="mt-8 flex">
+          <Loading label="Loading your documents" />
+        </div>
       )}
       {documents && documents.length > 0 && (
         <ul className="mt-8 divide-y divide-edge">

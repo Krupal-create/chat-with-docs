@@ -37,19 +37,60 @@ export async function listDocuments(token: string): Promise<DocumentSummary[]> {
   return (await request("/api/documents", token)).documents;
 }
 
-/** Uploads a file, as a new document or as a newer version of one. */
-export async function uploadDocument(
+/**
+ * Uploads a file, as a new document or as a newer version of one.
+ * `onProgress` hears how much has been sent, from 0 to 1.
+ */
+export function uploadDocument(
   token: string,
   file: File,
   replaces?: string,
+  onProgress?: (share: number) => void,
 ): Promise<void> {
   const query = new URLSearchParams({ filename: file.name });
   if (replaces) query.set("replaces", replaces);
-  await request(`/api/documents?${query}`, token, {
-    method: "POST",
-    headers: { "Content-Type": "application/octet-stream" },
-    body: file,
+  // fetch can't report upload progress, so this uses XMLHttpRequest.
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `${API_URL}/api/documents?${query}`);
+    request.setRequestHeader("Authorization", `Bearer ${token}`);
+    request.setRequestHeader("Content-Type", "application/octet-stream");
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+    };
+    request.upload.onload = () => onProgress?.(1);
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) return resolve();
+      let message: string | undefined;
+      try {
+        message = JSON.parse(request.responseText).error;
+      } catch {}
+      reject(new Error(message ?? "Something went wrong."));
+    };
+    request.onerror = () =>
+      reject(new Error("Can't reach the server. Check that it is running."));
+    request.send(file);
   });
+}
+
+/** The contents of a document's current file. */
+export async function fetchFile(
+  token: string,
+  id: string,
+): Promise<ArrayBuffer> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/documents/${id}/content`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new Error("Can't reach the server. Check that it is running.");
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.error ?? "Something went wrong.");
+  }
+  return res.arrayBuffer();
 }
 
 export async function deleteDocument(token: string, id: string): Promise<void> {

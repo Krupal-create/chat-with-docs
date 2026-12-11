@@ -9,6 +9,11 @@ import { PasswordField } from "@/components/password-field";
 
 const FIELD =
   "block h-12 w-full rounded-lg border border-edge bg-night/70 px-4 text-base text-chalk focus:border-signal focus:outline-2 focus:outline-signal";
+const CLOSED =
+  "top-[2.375rem] left-5 translate-x-0 scale-100 sm:top-[2.875rem] sm:left-10";
+// The form covers the right 42rem on a computer, and everything on a phone.
+const OPEN =
+  "top-[6.5rem] left-1/2 -translate-x-1/2 scale-125 lg:top-1/2 lg:left-[calc((100vw-42rem)/2)] lg:scale-[1.6] xl:scale-[2.1] 2xl:scale-[2.6]";
 const TITLE = "font-display font-semibold tracking-[-0.03em] text-balance";
 
 export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
@@ -115,8 +120,7 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
         inert={open}
         className={`transition-opacity duration-500 motion-reduce:transition-none ${open ? "opacity-0" : ""}`}
       >
-        <header className="fixed inset-x-0 top-0 z-10 flex items-center justify-between bg-linear-to-b from-night from-40% to-transparent px-5 pt-4 pb-8 sm:px-10 sm:pt-6 sm:pb-12">
-          <Brand />
+        <header className="fixed inset-x-0 top-0 z-10 flex items-center justify-end bg-linear-to-b from-night from-40% to-transparent px-5 pt-4 pb-8 sm:px-10 sm:pt-6 sm:pb-12">
           <Button
             label="Sign in"
             className="min-h-11 px-5"
@@ -143,10 +147,17 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
         </main>
       </div>
 
+      {/* Slides to the middle of the free space, and grows, when the form opens. */}
+      <p
+        className={`pointer-events-none fixed z-30 -translate-y-1/2 whitespace-nowrap transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] [text-shadow:0_2px_18px_rgb(20_13_32/0.9)] motion-reduce:transition-none ${open ? OPEN : CLOSED}`}
+      >
+        <Brand />
+      </p>
+
       <div className="pointer-events-none fixed inset-0 z-20 overflow-clip">
         <div
           inert={!open}
-          className={`absolute inset-y-0 right-0 flex w-full flex-col overflow-y-auto bg-night/90 px-5 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:max-w-2xl sm:bg-transparent sm:bg-linear-to-l sm:from-night sm:from-80% sm:to-transparent sm:pr-12 sm:pl-40 ${open ? "pointer-events-auto" : "translate-x-full"}`}
+          className={`absolute inset-y-0 right-0 flex w-full flex-col overflow-y-auto bg-night/90 px-5 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:px-10 lg:max-w-2xl lg:bg-transparent lg:bg-linear-to-l lg:from-night lg:from-80% lg:to-transparent lg:pr-12 lg:pl-40 ${open ? "pointer-events-auto" : "translate-x-full"}`}
         >
           <Button
             label="Back"
@@ -157,7 +168,7 @@ export function AuthForm({ supabase }: { supabase: SupabaseClient }) {
             ref={form}
             onSubmit={submit}
             autoComplete="off"
-            className="m-auto w-full max-w-md py-10"
+            className="m-auto w-full max-w-md pt-20 pb-10 lg:py-10"
           >
             <h2 className={`${TITLE} text-4xl leading-none sm:text-5xl`}>
               {isNew ? "Create your account" : "Welcome back"}

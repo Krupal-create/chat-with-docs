@@ -65,3 +65,43 @@ html {
     opacity: 0;
   }
 }
+
+/* Three dots while an answer is being written. */
+.typing-dot {
+  animation: typing 1.2s ease-in-out infinite;
+}
+
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+}
+
+/* A highlight on a PDF page, as if drawn with a marker. */
+.mark-in {
+  animation: mark-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transform-origin: left;
+}
+
+@keyframes mark-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-dot {
+    animation-duration: 2.4s;
+  }
+
+  .mark-in {
+    animation: none;
+  }
+}

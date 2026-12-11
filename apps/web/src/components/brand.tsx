@@ -1,18 +1,8 @@
-import Image from "next/image";
-import logo from "@/assets/logo.png";
-
-/** The logo and the app's name. */
-export function Brand({ nameClass = "" }: { nameClass?: string }) {
+/** The app's name, with "Documents" in the brand blue. */
+export function Brand({ className = "" }: { className?: string }) {
   return (
-    <p className="flex items-center gap-3 font-semibold">
-      <Image
-        src={logo}
-        alt=""
-        className="h-8 w-auto shrink-0"
-        sizes="64px"
-        preload
-      />
-      <span className={nameClass}>Chat with your documents</span>
-    </p>
+    <span className={`font-semibold tracking-tight ${className}`}>
+      Chat with your <span className="text-signal">Documents</span>
+    </span>
   );
 }

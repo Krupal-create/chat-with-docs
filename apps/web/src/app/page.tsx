@@ -3,6 +3,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { AuthForm } from "@/components/auth-form";
+import { Loading } from "@/components/progress";
 import { Workspace } from "@/components/workspace";
 import { wakeServer } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
@@ -31,9 +32,9 @@ export default function Home() {
   }
   if (session === undefined) {
     return (
-      <p role="status" className="p-8 text-dusk">
-        Loading…
-      </p>
+      <div className="flex min-h-svh">
+        <Loading />
+      </div>
     );
   }
   if (!session) return <AuthForm supabase={supabase} />;
