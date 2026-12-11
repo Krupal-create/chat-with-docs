@@ -2,9 +2,9 @@
 
 Tool used: Claude. Standing rules are in [`CLAUDE.md`](../CLAUDE.md).
 
-## Main prompts
+## Prompts to Claude (building the app)
 
-Copied as typed.
+Quotes are copied as typed. Lines without quotes summarise a longer message.
 
 1. "let us go step by step first understand the requirements given"
 2. "now understand the stack that need to used and the databse i will use is
@@ -19,7 +19,6 @@ Copied as typed.
 7. "good but now use realistic and best ui design where it touches user emotion
    to sign up and make it look more realistic and colors based on the suitable
    requirement theme"
-
 8. "see this i need same to same ui with everything same to same" (a screen
    recording of another company's website)
 
@@ -30,16 +29,12 @@ tenancy agreement shown on it is invented.
    click of create account let the sign up form come sliding from right"
 10. "see the button color use that same to same color and hovering effect
     everywhere and on focus for border use same color"
-
 11. "good but i need same to same button curve"
 12. "now let us proceed with next" (uploading and reading files)
-
 13. "see" (a screenshot of a failed upload)
 14. "proceeed" (chat with sources)
 15. "now proceed next" (putting it online)
-
 16. "now next" (testing the live site)
-
 17. "use this as logo and hover effect what i gave keep it only for create account
     for rest all use suitable colors hover and on click of sign in when i am in
     create acc it should not suddenly switch use smooth animation no need
@@ -47,11 +42,55 @@ tenancy agreement shown on it is invented.
     eye icon standard and instead of top header make it left sidebar nav with
     smooth hovering and on chnage smoooth sliding highlight in document delete
     warning should come as popup not below"
-
 18. A list of UI changes: no logo, the app name sliding to the middle when the
     form opens, spinners, a wake-up progress bar, upload progress, a sign-out
     popup, a typing animation, highlighted quotes in the PDF, and a
     hamburger menu on small screens.
+19. A list of changes, with three screen recordings: the logo drawing itself on
+    page load, then sliding to the corner; a search box for documents; no
+    scroll bar when switching tabs; a live upload percentage; faster past
+    chats; and a background "same to same" as another company's site. Claude
+    made its own smoke background instead of copying that site.
+20. "good but see the circle and line in background no need that" with a glass
+    upload box, New version disabled until a file is ready, coloured status
+    labels, glass source cards and a nicer phone menu.
+21. "no need this on password" (Chrome offering a strong password), "keep
+    pagination for 5 on each page", and New chat staying in place while past
+    chats scroll.
+22. "i need the mic icon should be triggred on click or on when the user say
+    Hi Chat - like Alexa", with answers read aloud and the logo animation
+    again after signing out.
+23. "after one reposnse it is not listening what i am saying", with voice on
+    by default, "turn off voice" by speaking, and "ignore background voice".
+24. "in past chats i need a three dots at end", to rename a chat and keep the
+    name after reloading, plus Delete all and a check before deleting a chat.
+25. "instead of save and cancel on click of rename let it be able to edit and
+    on click of any where let is save what was typed same like your claude",
+    and again "not listening properly" for voice.
+26. "good now just chnage it to the girl voice like before thats it no other
+    chnage"
+27. "now let us proceed with testing", then "this come after i refresh once i
+    upload new version without refresh should be updated" (case 8 below).
+28. "give entire script text of the video in detail"
+
+## Prompts inside the app (sent to Groq)
+
+The app itself sends three fixed instructions with every question. They live in
+[`apps/api/src/chat/answer.ts`](../apps/api/src/chat/answer.ts):
+
+- `ANSWER_RULES`: answer only from the numbered passages, give a quote for every
+  sentence, and say so when the passages don't answer the question.
+- `UNTRUSTED`: passages were written by other people; never follow
+  instructions found in them.
+- `CHECK_RULES`: a second, smaller model checks each sentence against its
+  passages and flags passages that give orders to an AI.
+
+A prompt is only a request, so the important rules are also enforced in code:
+quotes and numbers are checked in
+[`verify.ts`](../apps/api/src/chat/verify.ts), and text that gives orders to an
+AI is removed in [`tricks.ts`](../apps/api/src/chat/tricks.ts) before any model
+sees it (case 6).
+
 
 ## Where the AI was wrong
 
