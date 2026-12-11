@@ -110,7 +110,7 @@ export function speak(text: string): Promise<void> {
     };
     reading = parts.map((part, index) => {
       const line = new SpeechSynthesisUtterance(part);
-      line.lang = navigator.language || "en-US";
+      line.lang = language();
       line.rate = 1.02;
       line.onerror = finish;
       if (index === parts.length - 1) line.onend = finish;
@@ -127,19 +127,35 @@ export function speak(text: string): Promise<void> {
   });
 }
 
+/**
+ * The language to listen for. English accents differ a lot, so in India it
+ * listens for Indian English even when the browser is set to US English.
+ */
+export function language(): string {
+  const english =
+    navigator.languages?.find((lang) => lang.startsWith("en")) ??
+    (navigator.language?.startsWith("en") ? navigator.language : undefined);
+  if (!english) return navigator.language || "en-US";
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (zone === "Asia/Kolkata" || zone === "Asia/Calcutta") return "en-IN";
+  return english;
+}
+
 export function stopSpeaking() {
   if (typeof speechSynthesis === "undefined") return;
   reading = [];
   speechSynthesis.cancel();
 }
 
-/** One word heard without "Hi Chat" is more likely noise than a question. */
-const tooShort = (text: string) => text.split(" ").length < 2;
-
-/** If no final words come, how long a pause still ends a question. */
-const PAUSE_MS = 1200;
+/** After the last words, how long a pause means the question is finished.
+ * Browsers mark words final at any short breath, so this waits a little. */
+const DONE_MS = 1000;
+/** Without final words, how long a pause still ends a question. */
+const PAUSE_MS = 1600;
 /** After the mic button or the greeting: how long to wait for words. */
 const START_MS = 8000;
+/** After an answer: how long a follow-up needs no "Hi Chat". */
+const FOLLOW_UP_MS = 15000;
 export const GREETING = "Hi! What would you like to know from your documents?";
 
 export type VoiceState =
@@ -179,8 +195,8 @@ export class Voice {
   /** Results before this one belong to something already handled. */
   private from = 0;
   private text = "";
-  /** Whether the words being heard came without "Hi Chat" or the button. */
-  private loose = false;
+  /** Whether the person is answering a follow-up, so silence is fine. */
+  private following = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private events: Events) {}
@@ -228,12 +244,19 @@ export class Voice {
     this.listenFor(START_MS);
   }
 
-  /** The answer to a spoken question, read aloud. */
+  /** The answer to a spoken question, read aloud, then a follow-up. */
   async answer(text: string) {
     if (this.state !== "thinking") return;
     this.set("speaking");
     await speak(speakable(text));
-    if ((this.state as VoiceState) === "speaking") this.afterTurn();
+    if ((this.state as VoiceState) !== "speaking") return;
+    if (this.on) this.listenFor(FOLLOW_UP_MS, true);
+    else this.stop();
+  }
+
+  /** Whether it is waiting for a follow-up question. */
+  get followingUp() {
+    return this.state === "listening" && this.following;
   }
 
   dispose() {
@@ -257,8 +280,9 @@ export class Voice {
   }
 
   /** Listens for a question that is surely meant for us. */
-  private listenFor(ms: number) {
+  private listenFor(ms: number, followUp = false) {
     this.text = "";
+    this.following = followUp;
     this.events.hearing("");
     this.set("listening");
     this.open();
@@ -272,7 +296,7 @@ export class Voice {
 
   private onHeard(event: ResultEvent) {
     if (this.state !== "waiting" && this.state !== "listening") return;
-    const { text, done, sure } = heard(event, this.from);
+    const { text, done } = heard(event, this.from);
     if (!text) return;
     if (done) this.from = event.results.length;
 
@@ -286,31 +310,31 @@ export class Voice {
     // Perhaps "turn off voice" on its way: wait before typing it.
     if (!done && MAYBE_OFF.test(text)) return;
 
-    let words = text;
-    this.loose = false;
+    const rest = afterWakeWords(text);
     if (this.state === "waiting") {
-      const rest = afterWakeWords(text);
-      if (rest !== null) {
-        words = rest;
-        if (!rest) {
-          // "Hi Chat" on its own: say hello, then listen.
-          if (done) void this.greet();
-          return;
-        }
-      } else if (done && (tooShort(words) || sure < 0.45)) {
-        // One stray word, or speech the browser is unsure of: likely not
-        // meant for us, such as someone talking nearby.
-        this.events.hearing("");
+      // Until "Hi Chat", nothing is typed or sent: talk in the room is
+      // not for us.
+      if (rest === null) return;
+      this.events.woken();
+      if (!rest) {
+        if (done) void this.greet();
         return;
-      } else if (this.events.typing()) return;
-      else this.loose = true;
-      if (!this.loose) this.events.woken();
+      }
+      // "Hi Chat, what is the rent?": the question has already started.
+      this.from = 0;
+      this.listenFor(START_MS);
     }
 
-    this.text = words;
-    this.events.hearing(words);
-    if (done) this.send();
-    else this.later(PAUSE_MS);
+    // "Hi Chat" again while listening: start over with a hello.
+    if (rest === "") {
+      if (done) void this.greet();
+      return;
+    }
+    this.following = false;
+    this.text = rest ?? text;
+    this.events.hearing(this.text);
+    // Waits for a short pause, in case the sentence carries on.
+    this.later(done ? DONE_MS : PAUSE_MS);
   }
 
   private async greet() {
@@ -325,14 +349,8 @@ export class Voice {
     clearTimeout(this.timer);
     const question = this.text.trim();
     this.text = "";
-    if (!question) {
-      if (this.state === "listening") this.afterTurn();
-      return;
-    }
-    if (this.loose && tooShort(question)) {
-      this.events.hearing("");
-      return;
-    }
+    // Nothing was said: back to waiting for "Hi Chat".
+    if (!question) return this.afterTurn();
     this.events.woken();
     // Not listening while it works and speaks, so it never hears itself.
     this.pause("thinking");
@@ -363,8 +381,7 @@ export class Voice {
     const Recogniser = recogniser();
     if (!Recogniser) return this.stop();
     const recognition = new Recogniser();
-    const english = navigator.languages?.find((lang) => lang.startsWith("en"));
-    recognition.lang = english ?? navigator.language ?? "en-US";
+    recognition.lang = language();
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;

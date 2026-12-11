@@ -131,13 +131,15 @@ use a stand-in for the AI, so they don't measure how often it answers well.
 - **A voice assistant, using the browser's own speech services.** It needs
   no extra keys or servers. It is on by default, as the owner asked: the browser
   asks for the microphone first, and if that is refused, or the person says
-  "turn off voice" or uses the switch, it stays off. While on, the microphone
-  stays open, so the first words are never cut off; any question is typed and
-  sent when the speaker finishes, and the answer is read aloud. To skip people
-  talking nearby, it ignores single words and speech the browser is unsure of,
-  but it cannot tell voices apart. The cost: in Chrome and Edge the audio goes
-  to the browser maker's speech service. Firefox has no speech recognition, so
-  voice is hidden there.
+  "turn off voice" or uses the switch, it stays off. It works like a smart
+  speaker: the microphone stays open, but nothing is typed or sent until the
+  person says "Hi Chat" or presses the mic button, which keeps talk in the room
+  out of the chat. After each answer it takes a follow-up for 15 seconds
+  without "Hi Chat". A question is sent after a one-second pause, because
+  browsers mark words as final at any short breath. In India it listens for
+  Indian English. The cost: in Chrome and Edge the audio goes to the browser
+  maker's speech service, and a browser cannot tell voices apart. Firefox has
+  no speech recognition, so voice is hidden there.
 - **No email confirmation.** Supabase's built-in email service is too limited
   for public sign-ups, and testers would get stuck. Before a real launch, add an
   email provider and turn confirmation on.

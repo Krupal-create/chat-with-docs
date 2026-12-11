@@ -404,6 +404,8 @@ function ChatRow({
   const [deleting, setDeleting] = useState(false);
   const row = useRef<HTMLLIElement>(null);
   const dots = useRef<HTMLButtonElement>(null);
+  // Esc removes the box, which may count as clicking away: don't save then.
+  const cancelled = useRef(false);
 
   // A click anywhere else, or Esc, closes the menu.
   useEffect(() => {
@@ -425,9 +427,13 @@ function ChatRow({
   }, [menuOpen, onMenu]);
 
   async function save() {
+    if (cancelled.current) return;
     const title = name.trim();
-    if (!title) return setProblem("Give the chat a name.");
-    if (title === chat.title) return setEditing(false);
+    // An empty or unchanged name keeps the old one.
+    if (!title || title === chat.title) {
+      setName(chat.title);
+      return setEditing(false);
+    }
     setSaving(true);
     setProblem("");
     try {
@@ -441,51 +447,35 @@ function ChatRow({
   }
 
   if (editing)
+    // Like a name in a file list: type, then click away or press Enter.
     return (
-      <li className="rounded-xl bg-edge/50 p-2">
-        <form
-          className="flex items-center gap-1.5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <input
-            autoFocus
-            aria-label="Chat name"
-            value={name}
-            maxLength={80}
-            className="h-10 min-w-0 flex-1 rounded-lg border border-signal bg-night/70 px-3 text-sm outline-none focus:outline-2 focus:outline-signal"
-            onFocus={(event) => event.target.select()}
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape") return;
+      <li className="px-0.5 py-0.5">
+        <input
+          autoFocus
+          aria-label="Chat name"
+          value={name}
+          maxLength={80}
+          disabled={saving}
+          className="h-11 w-full rounded-xl border border-signal bg-night/70 px-3 text-sm outline-2 outline-signal/40 disabled:opacity-70"
+          onFocus={(event) => event.target.select()}
+          onChange={(event) => setName(event.target.value)}
+          onBlur={() => void save()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.currentTarget.blur();
+            } else if (event.key === "Escape") {
+              event.preventDefault();
               event.stopPropagation();
+              cancelled.current = true;
               setName(chat.title);
-              setEditing(false);
               setProblem("");
-            }}
-          />
-          <Button
-            label={saving ? "Saving…" : "Save"}
-            type="submit"
-            disabled={saving}
-            className="min-h-10 px-3.5 text-sm"
-          />
-        </form>
-        <button
-          type="button"
-          className="mt-1 min-h-9 cursor-pointer rounded-lg px-2 text-xs text-dusk hover:text-white focus-visible:outline-2 focus-visible:outline-signal"
-          onClick={() => {
-            setName(chat.title);
-            setEditing(false);
-            setProblem("");
+              setEditing(false);
+            }
           }}
-        >
-          Cancel
-        </button>
+        />
         {problem && (
-          <p role="alert" className="px-2 pb-1 text-xs text-alarm">
+          <p role="alert" className="px-2 pt-1 text-xs text-alarm">
             {problem}
           </p>
         )}
@@ -521,6 +511,7 @@ function ChatRow({
             className="flex min-h-10 cursor-pointer items-center rounded-lg px-3 text-left text-sm transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-signal"
             onClick={() => {
               onMenu(false);
+              cancelled.current = false;
               setName(chat.title);
               setEditing(true);
             }}
@@ -666,8 +657,10 @@ function VoiceBar({ voice }: { voice: VoiceView }) {
     ? voice.error
     : {
         off: "",
-        waiting: "Listening: ask a question, or say “Hi Chat”",
-        listening: "Listening…",
+        waiting: "Say “Hi Chat” to ask by voice",
+        listening: voice.followingUp
+          ? "Listening for a follow-up…"
+          : "Listening… pause to send",
         thinking: "Finding the answer…",
         speaking: "Reading the answer aloud",
       }[voice.state];
