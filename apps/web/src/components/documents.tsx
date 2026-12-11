@@ -23,7 +23,7 @@ const ACCEPT = ".pdf,.docx,.txt,.md,.csv";
 const MAX_MEGABYTES = 25;
 const PER_PAGE = 5;
 /** From this many documents, a button deletes them all at once. */
-const DELETE_ALL_FROM = 7;
+const DELETE_ALL_FROM = 2;
 
 type Question = { id: number; file: File; existing: DocumentSummary };
 type Problem = { id: number; text: string };
