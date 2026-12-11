@@ -78,7 +78,7 @@ export function Sidebar({
 
   return (
     <>
-      <div className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-edge bg-night/95 px-3 backdrop-blur lg:hidden">
+      <div className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-edge/70 bg-night/70 px-3 backdrop-blur-md lg:hidden">
         <button
           ref={opener}
           aria-label="Open menu"
@@ -102,10 +102,10 @@ export function Sidebar({
         id="menu"
         aria-label="Menu"
         inert={!showing}
-        className={`fixed inset-y-0 left-0 z-50 flex w-[min(20rem,86vw)] flex-col border-r border-edge bg-night px-4 pt-4 pb-5 transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:sticky lg:top-0 lg:z-10 lg:h-svh lg:w-72 lg:shrink-0 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-[min(20rem,86vw)] flex-col border-r border-edge/70 bg-night/95 px-4 pt-4 pb-5 backdrop-blur-md lg:bg-night/45 transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:sticky lg:top-0 lg:z-10 lg:h-svh lg:w-72 lg:shrink-0 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div className="flex min-h-11 items-center justify-between gap-2 px-2 pt-1 pb-8">
-          <Brand className="text-lg leading-snug" />
+          <Brand className="leading-snug" />
           <button
             ref={closer}
             aria-label="Close menu"

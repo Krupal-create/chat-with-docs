@@ -1,14 +1,17 @@
 "use client";
 
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Backdrop } from "@/components/backdrop";
 import { Button } from "@/components/button";
 import { Chat } from "@/components/chat";
 import { Documents } from "@/components/documents";
 import { Popup } from "@/components/popup";
 import { Loading, ProgressBar, Spinner } from "@/components/progress";
 import { Sidebar, type View } from "@/components/sidebar";
-import { listDocuments } from "@/lib/api";
+import { listChats, listDocuments, type ChatSummary } from "@/lib/api";
+
+const RETRY_SECONDS = [1.5, 3, 6, 12];
 
 export function Workspace({
   supabase,
@@ -21,11 +24,32 @@ export function Workspace({
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // Past chats load once, as soon as the person signs in, and stay loaded.
+  const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const token = session.access_token;
+
+  const loadChats = useCallback(async () => {
+    for (const seconds of [...RETRY_SECONDS, null]) {
+      try {
+        setChats(await listChats(token));
+        return;
+      } catch {
+        // The server may still be waking up; try again a little later.
+        if (seconds === null) return setChats((now) => now ?? []);
+        await new Promise((done) => setTimeout(done, seconds * 1000));
+      }
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void loadChats();
+  }, [loadChats]);
 
   const go = (next: View) => {
     setView(next);
     setMenu(false);
+    // Picks up chats from another tab or device, without hiding the list.
+    if (next === "chat") void listChats(token).then(setChats, () => {});
   };
 
   // Someone with no documents starts by adding one.
@@ -44,7 +68,9 @@ export function Workspace({
   }, [token, view]);
 
   return (
-    <div className="flex min-h-svh flex-col lg:flex-row">
+    // overflow-clip: a page sliding in never adds a scroll bar for a moment.
+    <div className="flex min-h-svh flex-col overflow-clip lg:flex-row">
+      <Backdrop />
       <Sidebar
         view={view}
         onChange={go}
@@ -57,11 +83,18 @@ export function Workspace({
         open={menu}
         onOpen={setMenu}
       />
-      {view === "chat" && (
-        <div className="arrive flex min-w-0 flex-1 flex-col">
+      {/* The chat stays open in the background, so going back is instant. */}
+      {view && (
+        <div
+          className={
+            view === "chat" ? "arrive flex min-w-0 flex-1 flex-col" : "hidden"
+          }
+        >
           <Chat
             token={token}
-            slot={slot}
+            slot={view === "chat" ? slot : null}
+            chats={chats}
+            onChatsChange={loadChats}
             onNavigate={() => setMenu(false)}
             onAddDocuments={() => go("documents")}
           />

@@ -1,14 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnswerText } from "@/components/answer";
 import { Button } from "@/components/button";
+import { Spinner } from "@/components/progress";
 import {
   askQuestion,
   deleteChat,
   getChat,
-  listChats,
   type ChatSummary,
   type Message,
 } from "@/lib/api";
@@ -18,17 +18,22 @@ const LONGEST = 1000;
 export function Chat({
   token,
   slot,
+  chats,
+  onChatsChange,
   onNavigate,
   onAddDocuments,
 }: {
   token: string;
   /** The place in the sidebar for past chats. */
   slot: HTMLElement | null;
+  /** Past chats, or null while they load. */
+  chats: ChatSummary[] | null;
+  /** Loads the past chats again. */
+  onChatsChange: () => Promise<void>;
   /** Closes the menu on a small screen. */
   onNavigate: () => void;
   onAddDocuments: () => void;
 }) {
-  const [chats, setChats] = useState<ChatSummary[]>([]);
   const [current, setCurrent] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -39,18 +44,6 @@ export function Chat({
   // Goes up each time another chat is opened, so a late reply to an earlier
   // one is never shown in the wrong place.
   const visit = useRef(0);
-
-  const loadChats = useCallback(async () => {
-    try {
-      setChats(await listChats(token));
-    } catch (reason) {
-      setError((reason as Error).message);
-    }
-  }, [token]);
-
-  useEffect(() => {
-    void loadChats();
-  }, [loadChats]);
 
   useEffect(() => {
     if (messages.length > 0 || asking)
@@ -84,7 +77,7 @@ export function Chat({
     try {
       await deleteChat(token, id);
       if (id === current) startNew();
-      await loadChats();
+      await onChatsChange();
     } catch (reason) {
       setError((reason as Error).message);
     }
@@ -99,7 +92,7 @@ export function Chat({
     setError("");
     try {
       const result = await askQuestion(token, question, current);
-      void loadChats();
+      void onChatsChange();
       if (visit.current !== mine) return;
       setCurrent(result.conversationId);
       setMessages(result.messages);
@@ -181,13 +174,13 @@ export function Chat({
         </div>
 
         <form
-          className="sticky bottom-0 mx-auto w-full max-w-4xl bg-night pb-4 sm:pb-6"
+          className="sticky bottom-0 mx-auto w-full max-w-4xl bg-linear-to-t from-night/90 from-40% to-transparent pt-6 pb-4 sm:pb-6"
           onSubmit={(event) => {
             event.preventDefault();
             void ask();
           }}
         >
-          <div className="flex items-end gap-2 rounded-3xl border border-edge p-2 pl-5 focus-within:border-signal focus-within:outline focus-within:outline-signal">
+          <div className="flex items-end gap-2 rounded-3xl border border-edge bg-night/70 p-2 pl-5 backdrop-blur-md focus-within:border-signal focus-within:outline focus-within:outline-signal">
             <textarea
               ref={box}
               aria-label="Your question"
@@ -259,7 +252,7 @@ function PastChats({
   onOpen,
   onDelete,
 }: {
-  chats: ChatSummary[];
+  chats: ChatSummary[] | null;
   current: string | null;
   onNew: () => void;
   onOpen: (id: string) => void;
@@ -274,7 +267,16 @@ function PastChats({
         className="min-h-11 w-full px-5"
         onClick={onNew}
       />
-      {chats.length > 0 && (
+      {!chats && (
+        <p
+          role="status"
+          className="mt-4 flex items-center gap-3 px-2 text-sm text-dusk"
+        >
+          <Spinner className="size-4" />
+          Loading past chats
+        </p>
+      )}
+      {chats && chats.length > 0 && (
         <details
           className="mt-3"
           open={shown}
