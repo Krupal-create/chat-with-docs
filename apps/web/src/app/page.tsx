@@ -12,14 +12,21 @@ import { supabase } from "@/lib/supabase";
 export default function Home() {
   // undefined = still checking, null = signed out
   const [session, setSession] = useState<Session | null | undefined>();
+  // Goes up on each sign-out, to play the opening animation again.
+  const [intro, setIntro] = useState(0);
 
   useEffect(wakeServer, []);
 
   useEffect(() => {
     if (!supabase) return;
-    const { data } = supabase.auth.onAuthStateChange((_event, next) =>
-      setSession(next),
-    );
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === "SIGNED_OUT") {
+        // Hide the brand before the next paint, as on a fresh page load.
+        document.documentElement.dataset.intro = "";
+        setIntro((count) => count + 1);
+      }
+      setSession(next);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -34,7 +41,7 @@ export default function Home() {
   const ready = session !== undefined;
   return (
     <>
-      <Intro ready={ready} />
+      <Intro key={intro} ready={ready} />
       {!ready ? (
         <div className="flex min-h-svh">
           <Loading />
