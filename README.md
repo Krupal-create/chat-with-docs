@@ -124,6 +124,10 @@ use a stand-in for the AI, so they don't measure how often it answers well.
 - **No vector index.** An approximate index filters by user after searching, so
   it can miss results. Scanning one person's chunks is exact. It will need
   revisiting when one person has very many documents.
+- **The browser does not offer to make up or save the password.** Asked for
+  by the owner, because the browser's pop-up covered the form. Where the browser
+  allows, the password box is a text box with its letters hidden. The cost: a
+  password manager won't fill it in, so people type it each time.
 - **No email confirmation.** Supabase's built-in email service is too limited
   for public sign-ups, and testers would get stuck. Before a real launch, add an
   email provider and turn confirmation on.

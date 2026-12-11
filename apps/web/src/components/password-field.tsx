@@ -1,24 +1,47 @@
 "use client";
 
-import { useState, type InputHTMLAttributes } from "react";
+import {
+  useState,
+  useSyncExternalStore,
+  type InputHTMLAttributes,
+} from "react";
 import { EyeIcon, EyeOffIcon } from "@/components/icons";
 
-/** A password box with an eye that shows or hides what was typed. */
+/** Whether this browser can hide the letters of a plain text box. */
+function useCanMask() {
+  return useSyncExternalStore(
+    () => () => {},
+    () => CSS.supports("-webkit-text-security", "disc"),
+    () => true,
+  );
+}
+
+/**
+ * A password box with an eye that shows or hides what was typed.
+ *
+ * Where the browser allows, it is a text box with its letters hidden, so
+ * browsers don't offer to make up or save a password. Elsewhere it is an
+ * ordinary password box.
+ */
 export function PasswordField({
   className = "",
   ...props
 }: InputHTMLAttributes<HTMLInputElement>) {
   const [shown, setShown] = useState(false);
+  const canMask = useCanMask();
   return (
     <div className="relative">
       <input
         {...props}
-        type={shown ? "text" : "password"}
-        // Browsers ignore "off" for passwords, but not this.
-        autoComplete="new-password"
+        type={shown || canMask ? "text" : "password"}
+        autoComplete="off"
         autoCapitalize="none"
+        autoCorrect="off"
         spellCheck={false}
-        className={`${className} pr-13`}
+        data-1p-ignore
+        data-lpignore="true"
+        data-form-type="other"
+        className={`${className} pr-13 ${canMask && !shown ? "[-webkit-text-security:disc]" : ""}`}
       />
       <button
         type="button"
