@@ -55,10 +55,15 @@ export function Chat({
   // Goes up each time another chat is opened, so a late reply to an earlier
   // one is never shown in the wrong place.
   const visit = useRef(0);
+  // Words typed by hand are never replaced by words heard.
+  const typing = useRef(false);
   const voice = useVoice({
-    hearing: setDraft,
+    hearing: (text) => {
+      if (!typing.current) setDraft(text);
+    },
     question: (text) => void ask(text, true),
     woken: onWoken,
+    typing: () => typing.current,
   });
 
   useEffect(() => {
@@ -109,6 +114,7 @@ export function Chat({
     const mine = visit.current;
     setAsking(question);
     setDraft("");
+    typing.current = false;
     setError("");
     try {
       const result = await askQuestion(token, question, current);
@@ -201,7 +207,7 @@ export function Chat({
         </div>
 
         <form
-          className="sticky bottom-0 mx-auto w-full max-w-4xl bg-linear-to-t from-night/90 from-40% to-transparent pt-6 pb-4 sm:pb-6"
+          className="sticky bottom-0 mx-auto w-full max-w-4xl pt-6 pb-4 sm:pb-6"
           onSubmit={(event) => {
             event.preventDefault();
             void ask();
@@ -220,7 +226,10 @@ export function Chat({
               maxLength={LONGEST}
               value={draft}
               className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none self-center py-2.5 outline-none placeholder:text-dusk"
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                typing.current = event.target.value !== "";
+                setDraft(event.target.value);
+              }}
               onKeyDown={(event) => {
                 // isComposing: Enter that only picks a letter on some keyboards.
                 if (
@@ -366,6 +375,7 @@ function useVoice(events: {
   hearing: (text: string) => void;
   question: (text: string) => void;
   woken: () => void;
+  typing: () => boolean;
 }): VoiceView {
   const latest = useRef(events);
   latest.current = events;
@@ -377,6 +387,12 @@ function useVoice(events: {
         hearing: (text) => latest.current.hearing(text),
         question: (text) => latest.current.question(text),
         woken: () => latest.current.woken(),
+        typing: () => latest.current.typing(),
+        switched: (on) => {
+          try {
+            localStorage.setItem(VOICE_KEY, on ? "on" : "off");
+          } catch {}
+        },
       }),
   );
   const supported = useSyncExternalStore(
@@ -385,18 +401,20 @@ function useVoice(events: {
     () => false,
   );
 
-  // "Hi Chat" stays on between visits, once switched on.
+  // On unless it was switched off, or the microphone was refused.
   useEffect(() => {
+    let wanted = true;
     try {
-      if (localStorage.getItem(WAKE_KEY) === "on") voice.setWake(true);
+      wanted = localStorage.getItem(VOICE_KEY) !== "off";
     } catch {}
+    if (wanted && recogniser()) voice.setOn(true);
     return () => voice.dispose();
   }, [voice]);
 
   return Object.assign(voice, { supported });
 }
 
-const WAKE_KEY = "voice-wake";
+const VOICE_KEY = "voice-assistant";
 
 /** Starts listening; while listening, sends; while speaking, stops. */
 function MicButton({ voice }: { voice: VoiceView }) {
@@ -435,14 +453,14 @@ function MicButton({ voice }: { voice: VoiceView }) {
   );
 }
 
-/** The "Hi Chat" switch, and what the voice helper is doing. */
+/** The voice assistant's switch, and what it is doing. */
 function VoiceBar({ voice }: { voice: VoiceView }) {
   const status = voice.error
     ? voice.error
     : {
         off: "",
-        waiting: "Listening for “Hi Chat”",
-        listening: "Listening. Pause for 2 seconds to send.",
+        waiting: "Listening: ask a question, or say “Hi Chat”",
+        listening: "Listening…",
         thinking: "Finding the answer…",
         speaking: "Reading the answer aloud",
       }[voice.state];
@@ -452,23 +470,15 @@ function VoiceBar({ voice }: { voice: VoiceView }) {
         <input
           type="checkbox"
           role="switch"
-          checked={voice.wake}
+          checked={voice.on}
           className="peer sr-only"
-          onChange={(event) => {
-            voice.setWake(event.target.checked);
-            try {
-              localStorage.setItem(
-                WAKE_KEY,
-                event.target.checked ? "on" : "off",
-              );
-            } catch {}
-          }}
+          onChange={(event) => voice.setOn(event.target.checked)}
         />
         <span
           aria-hidden
           className="relative h-6 w-10 rounded-full bg-edge transition-colors peer-checked:bg-signal peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-signal after:absolute after:top-1 after:left-1 after:size-4 after:rounded-full after:bg-chalk after:transition-transform peer-checked:after:translate-x-4"
         />
-        Say “Hi Chat” to ask by voice
+        Voice assistant
       </label>
       <span
         role="status"
@@ -476,11 +486,6 @@ function VoiceBar({ voice }: { voice: VoiceView }) {
       >
         {status}
       </span>
-      {voice.wake && !voice.error && (
-        <span className="basis-full text-xs">
-          While this is on, your browser’s speech service hears the microphone.
-        </span>
-      )}
     </div>
   );
 }

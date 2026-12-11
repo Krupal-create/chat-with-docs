@@ -95,7 +95,7 @@ export function Workspace({
             slot={view === "chat" ? slot : null}
             chats={chats}
             onChatsChange={loadChats}
-            onWoken={() => go("chat")}
+            onWoken={() => setView("chat")}
             onNavigate={() => setMenu(false)}
             onAddDocuments={() => go("documents")}
           />

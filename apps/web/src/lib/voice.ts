@@ -1,6 +1,6 @@
 /** Speech in and out, with the browser's own speech services. */
 
-type Alternative = { transcript: string };
+type Alternative = { transcript: string; confidence: number };
 type Result = { isFinal: boolean; 0: Alternative; length: number };
 type ResultEvent = {
   resultIndex: number;
@@ -10,6 +10,7 @@ export type Recognition = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives: number;
   onresult: ((event: ResultEvent) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -30,13 +31,27 @@ export function recogniser(): RecognitionClass | null {
   return found.SpeechRecognition ?? found.webkitSpeechRecognition ?? null;
 }
 
-/** Everything heard so far in one listening session. */
-export function heard(event: ResultEvent): string {
+/** What was heard from result `from` on, and whether it is finished. */
+export function heard(event: ResultEvent, from = 0) {
   let text = "";
-  for (let index = 0; index < event.results.length; index++)
-    text += event.results[index]![0].transcript;
-  return text.replace(/\s+/g, " ").trim();
+  let done = true;
+  let sure = 1;
+  for (let index = from; index < event.results.length; index++) {
+    const result = event.results[index]!;
+    text += result[0].transcript;
+    if (!result.isFinal) done = false;
+    // Browsers give 0 when they don't know; only real scores count.
+    else if (result[0].confidence > 0)
+      sure = Math.min(sure, result[0].confidence);
+  }
+  return { text: text.replace(/\s+/g, " ").trim(), done, sure };
 }
+
+/** "Turn off voice", "voice off", "stop listening"… */
+const OFF =
+  /\b(?:(?:turn|switch|shut)\s+(?:off|of)\s+(?:the\s+)?(?:voice|assistant|mic|microphone|listening)|(?:voice|assistant|mic)\s+off|stop\s+listening)\b/i;
+
+export const saysOff = (text: string) => OFF.test(text);
 
 /** "Hi Chat", "Hey chat", "Hello, Chat"… and what was said after it. */
 const WAKE = /\b(?:hi|hey|hello|hai)[\s,.!]*(?:chat|chad|chap)\b[\s,.!?]*/i;
@@ -54,27 +69,68 @@ export function speakable(text: string): string {
     .trim();
 }
 
+// Kept here while speaking: Chrome forgets to say it has finished when the
+// line it is reading is no longer referenced anywhere.
+let reading: SpeechSynthesisUtterance[] = [];
+
+/** Splits text into sentences short enough for every browser to read. */
+function lines(text: string): string[] {
+  const sentences = text.match(/[^.!?]+[.!?]*/g) ?? [text];
+  const out: string[] = [];
+  for (const sentence of sentences) {
+    const last = out.at(-1);
+    if (last && last.length + sentence.length < 180)
+      out[out.length - 1] += sentence;
+    else out.push(sentence);
+  }
+  return out.map((line) => line.trim()).filter(Boolean);
+}
+
 /** Reads text aloud. Resolves when it has finished, or was stopped. */
 export function speak(text: string): Promise<void> {
   return new Promise((done) => {
     if (typeof speechSynthesis === "undefined" || !text) return done();
     speechSynthesis.cancel();
-    const line = new SpeechSynthesisUtterance(text);
-    line.lang = navigator.language || "en-US";
-    line.rate = 1.02;
-    line.onend = () => done();
-    line.onerror = () => done();
-    speechSynthesis.speak(line);
+    const parts = lines(text);
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearInterval(watch);
+      reading = [];
+      done();
+    };
+    reading = parts.map((part, index) => {
+      const line = new SpeechSynthesisUtterance(part);
+      line.lang = navigator.language || "en-US";
+      line.rate = 1.02;
+      line.onerror = finish;
+      if (index === parts.length - 1) line.onend = finish;
+      return line;
+    });
+    reading.forEach((line) => speechSynthesis.speak(line));
+    // In case the browser never says it has finished.
+    let quiet = 0;
+    const watch = setInterval(() => {
+      quiet =
+        speechSynthesis.speaking || speechSynthesis.pending ? 0 : quiet + 1;
+      if (quiet >= 3) finish();
+    }, 400);
   });
 }
 
 export function stopSpeaking() {
-  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  if (typeof speechSynthesis === "undefined") return;
+  reading = [];
+  speechSynthesis.cancel();
 }
 
-/** How long a pause ends a spoken question. */
-const PAUSE_MS = 2000;
-/** How long to wait for someone to start speaking. */
+/** One word heard without "Hi Chat" is more likely noise than a question. */
+const tooShort = (text: string) => text.split(" ").length < 2;
+
+/** If no final words come, how long a pause still ends a question. */
+const PAUSE_MS = 1200;
+/** After the mic button or the greeting: how long to wait for words. */
 const START_MS = 8000;
 export const GREETING = "Hi! What would you like to know from your documents?";
 
@@ -88,46 +144,62 @@ type Events = {
   hearing(text: string): void;
   /** A finished spoken question. */
   question(text: string): void;
-  /** "Hi Chat" was heard. */
+  /** Voice was used, so the chat should be on screen. */
   woken(): void;
+  /** The assistant was switched on or off, to remember for next time. */
+  switched(on: boolean): void;
+  /** Whether the person is typing a question by hand. */
+  typing(): boolean;
 };
 
 /**
- * One conversation by voice at a time: wait for "Hi Chat" (if switched on),
- * greet, listen until a 2-second pause, send, then read the answer aloud.
+ * A voice assistant. While it is on, the microphone stays open, so nothing
+ * said is cut off: any question is typed and sent when the speaker finishes,
+ * "Hi Chat" alone gets a greeting, and "turn off voice" switches it off.
+ * Answers to spoken questions are read aloud. The mic button asks one
+ * question even while the assistant is off.
  */
 export class Voice {
   state: VoiceState = "off";
-  /** Whether it listens for "Hi Chat" between questions. */
-  wake = false;
+  /** Whether the assistant is on. */
+  on = false;
   error = "";
   private recognition: Recognition | null = null;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Whether the microphone should be open now. */
+  private wanted = false;
+  private ending = false;
+  /** Results before this one belong to something already handled. */
+  private from = 0;
   private text = "";
+  /** Whether the words being heard came without "Hi Chat" or the button. */
+  private loose = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private events: Events) {}
 
-  /** The microphone button: starts listening, or sends what was said. */
+  /** Turns the assistant on or off. */
+  setOn(on: boolean) {
+    this.on = on;
+    this.error = "";
+    this.events.switched(on);
+    if (on) {
+      if (this.state === "off") this.wait();
+    } else if (this.state === "waiting" || this.state === "listening")
+      this.stop();
+    else this.events.change();
+  }
+
+  /** The microphone button: listens for one question, or sends it now. */
   press() {
     this.error = "";
-    if (this.state === "listening") return this.finish();
+    if (this.state === "listening") return this.send();
     if (this.state === "speaking") {
       stopSpeaking();
       return this.afterTurn();
     }
     if (this.state === "thinking") return;
     stopSpeaking();
-    this.listen("");
-  }
-
-  setWake(on: boolean) {
-    this.wake = on;
-    this.error = "";
-    if (on && this.state === "off") this.waitForWake();
-    else if (!on && this.state === "waiting") {
-      this.halt();
-      this.set("off");
-    } else this.events.change();
+    this.listenFor(START_MS);
   }
 
   /** The answer to a spoken question, read aloud. */
@@ -139,9 +211,11 @@ export class Voice {
   }
 
   dispose() {
-    this.wake = false;
-    this.halt();
+    this.on = false;
+    clearTimeout(this.timer);
+    this.close();
     stopSpeaking();
+    this.state = "off";
   }
 
   private set(state: VoiceState) {
@@ -149,108 +223,174 @@ export class Voice {
     this.events.change();
   }
 
-  private start(setUp: (recognition: Recognition) => void): boolean {
-    this.halt();
-    const Recogniser = recogniser();
-    if (!Recogniser) return false;
-    const recognition = new Recogniser();
-    recognition.lang = navigator.language || "en-US";
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.onerror = ({ error }) => {
-      if (error !== "not-allowed" && error !== "service-not-allowed") return;
-      this.error = "Allow the microphone for this site to talk to it.";
-      this.wake = false;
-      this.halt();
-      this.set("off");
-    };
-    setUp(recognition);
-    this.recognition = recognition;
-    try {
-      recognition.start();
-    } catch {
-      return false;
-    }
-    return true;
-  }
-
-  private waitForWake() {
-    const started = this.start((recognition) => {
-      recognition.onresult = (event) => {
-        const rest = afterWakeWords(heard(event));
-        if (rest === null) return;
-        this.halt();
-        this.events.woken();
-        void this.greet(rest);
-      };
-      // The browser stops listening now and then; start again.
-      recognition.onend = () => {
-        if (this.recognition !== recognition) return;
-        this.recognition = null;
-        setTimeout(() => {
-          if (this.wake && this.state === "waiting" && !this.recognition)
-            this.waitForWake();
-        }, 400);
-      };
-    });
-    this.set(started ? "waiting" : "off");
-  }
-
-  private async greet(rest: string) {
-    // "Hi Chat, what is the rent?" is already a question.
-    if (rest) return this.listen(rest);
-    this.set("speaking");
-    await speak(GREETING);
-    if ((this.state as VoiceState) === "speaking") this.listen("");
-  }
-
-  private listen(start: string) {
-    this.text = start;
-    this.events.hearing(start);
-    const started = this.start((recognition) => {
-      recognition.onresult = (event) => {
-        this.text = [start, heard(event)].filter(Boolean).join(" ");
-        this.events.hearing(this.text);
-        this.wait(PAUSE_MS);
-      };
-      recognition.onend = () => {
-        if (this.recognition === recognition) this.finish();
-      };
-    });
-    if (!started) return this.set("off");
-    this.set("listening");
-    this.wait(start ? PAUSE_MS : START_MS);
-  }
-
-  private wait(ms: number) {
+  /** Waits for "Hi Chat", a question, or "turn off voice". */
+  private wait() {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.finish(), ms);
+    this.set("waiting");
+    this.open();
   }
 
-  private finish() {
-    this.halt();
+  /** Listens for a question that is surely meant for us. */
+  private listenFor(ms: number) {
+    this.text = "";
+    this.events.hearing("");
+    this.set("listening");
+    this.open();
+    this.later(ms);
+  }
+
+  private later(ms: number) {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.send(), ms);
+  }
+
+  private onHeard(event: ResultEvent) {
+    if (this.state !== "waiting" && this.state !== "listening") return;
+    const { text, done, sure } = heard(event, this.from);
+    if (!text) return;
+    if (done) this.from = event.results.length;
+
+    if (saysOff(text)) {
+      this.events.hearing("");
+      this.text = "";
+      this.setOn(false);
+      void speak("Voice assistant off.");
+      return;
+    }
+
+    let words = text;
+    this.loose = false;
+    if (this.state === "waiting") {
+      const rest = afterWakeWords(text);
+      if (rest !== null) {
+        words = rest;
+        if (!rest) {
+          // "Hi Chat" on its own: say hello, then listen.
+          if (done) void this.greet();
+          return;
+        }
+      } else if (done && (tooShort(words) || sure < 0.45)) {
+        // One stray word, or speech the browser is unsure of: likely not
+        // meant for us, such as someone talking nearby.
+        this.events.hearing("");
+        return;
+      } else if (this.events.typing()) return;
+      else this.loose = true;
+      if (!this.loose) this.events.woken();
+    }
+
+    this.text = words;
+    this.events.hearing(words);
+    if (done) this.send();
+    else this.later(PAUSE_MS);
+  }
+
+  private async greet() {
+    this.events.woken();
+    this.events.hearing("");
+    this.pause("speaking");
+    await speak(GREETING);
+    if ((this.state as VoiceState) === "speaking") this.listenFor(START_MS);
+  }
+
+  private send() {
+    clearTimeout(this.timer);
     const question = this.text.trim();
     this.text = "";
-    if (!question) return this.afterTurn();
-    this.set("thinking");
+    if (!question) {
+      if (this.state === "listening") this.afterTurn();
+      return;
+    }
+    if (this.loose && tooShort(question)) {
+      this.events.hearing("");
+      return;
+    }
+    this.events.woken();
+    // Not listening while it works and speaks, so it never hears itself.
+    this.pause("thinking");
     this.events.question(question);
   }
 
   private afterTurn() {
-    if (this.wake) this.waitForWake();
-    else this.set("off");
+    if (this.on) this.wait();
+    else this.stop();
   }
 
-  private halt() {
+  private stop() {
     clearTimeout(this.timer);
+    this.close();
+    this.set("off");
+  }
+
+  private pause(state: VoiceState) {
+    clearTimeout(this.timer);
+    this.close();
+    this.set(state);
+  }
+
+  /** Opens the microphone, unless it is open, or still closing. */
+  private open() {
+    this.wanted = true;
+    if (this.recognition || this.ending) return;
+    const Recogniser = recogniser();
+    if (!Recogniser) return this.stop();
+    const recognition = new Recogniser();
+    const english = navigator.languages?.find((lang) => lang.startsWith("en"));
+    recognition.lang = english ?? navigator.language ?? "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event) => this.onHeard(event);
+    recognition.onerror = ({ error }) => {
+      if (error === "not-allowed" || error === "service-not-allowed") {
+        this.fail(
+          "Voice is off: allow the microphone for this site to use it.",
+        );
+      } else if (error === "audio-capture") {
+        this.fail("Voice is off: no microphone was found.");
+      }
+    };
+    // The browser stops now and then, even mid-session: open it again.
+    recognition.onend = () => {
+      if (this.recognition === recognition) this.recognition = null;
+      this.ending = false;
+      if (this.wanted) setTimeout(() => this.wanted && this.open(), 250);
+    };
+    this.from = 0;
+    this.recognition = recognition;
+    try {
+      recognition.start();
+    } catch {
+      this.recognition = null;
+      setTimeout(() => this.wanted && this.open(), 500);
+    }
+  }
+
+  private close() {
+    this.wanted = false;
     const recognition = this.recognition;
-    this.recognition = null;
     if (!recognition) return;
+    this.recognition = null;
+    this.ending = true;
     recognition.onresult = null;
     recognition.onerror = null;
-    recognition.onend = null;
     try {
       recognition.abort();
-    } catch {}
+    } catch {
+      this.ending = false;
+    }
+    // In case the browser never says it has stopped.
+    setTimeout(() => {
+      if (!this.ending) return;
+      this.ending = false;
+      if (this.wanted) this.open();
+    }, 1500);
+  }
+
+  private fail(message: string) {
+    this.on = false;
+    this.events.switched(false);
+    this.error = message;
+    this.stop();
   }
 }

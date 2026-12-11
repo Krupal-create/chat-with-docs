@@ -128,12 +128,16 @@ use a stand-in for the AI, so they don't measure how often it answers well.
   by the owner, because the browser's pop-up covered the form. Where the browser
   allows, the password box is a text box with its letters hidden. The cost: a
   password manager won't fill it in, so people type it each time.
-- **Voice uses the browser's own speech services.** The mic button and "Hi
-  Chat" need no extra keys or servers. The cost: in Chrome and Edge the
-  microphone audio goes to the browser maker's speech service, so "Hi Chat" is
-  off until the person switches it on, and the screen says so while it is on.
-  Firefox has no speech recognition, so the mic is hidden there. Answers are
-  read aloud by the device itself.
+- **A voice assistant, using the browser's own speech services.** It needs
+  no extra keys or servers. It is on by default, as the owner asked: the browser
+  asks for the microphone first, and if that is refused, or the person says
+  "turn off voice" or uses the switch, it stays off. While on, the microphone
+  stays open, so the first words are never cut off; any question is typed and
+  sent when the speaker finishes, and the answer is read aloud. To skip people
+  talking nearby, it ignores single words and speech the browser is unsure of,
+  but it cannot tell voices apart. The cost: in Chrome and Edge the audio goes
+  to the browser maker's speech service. Firefox has no speech recognition, so
+  voice is hidden there.
 - **No email confirmation.** Supabase's built-in email service is too limited
   for public sign-ups, and testers would get stuck. Before a real launch, add an
   email provider and turn confirmation on.
