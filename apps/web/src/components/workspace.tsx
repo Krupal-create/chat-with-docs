@@ -1,7 +1,7 @@
 "use client";
 
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Backdrop } from "@/components/backdrop";
 import { Button } from "@/components/button";
 import { Chat } from "@/components/chat";
@@ -9,7 +9,12 @@ import { Documents } from "@/components/documents";
 import { Popup } from "@/components/popup";
 import { Loading, ProgressBar, Spinner } from "@/components/progress";
 import { Sidebar, type View } from "@/components/sidebar";
-import { listChats, listDocuments, type ChatSummary } from "@/lib/api";
+import {
+  listChats,
+  listDocuments,
+  type ChatSummary,
+  type DocumentSummary,
+} from "@/lib/api";
 
 const RETRY_SECONDS = [1.5, 3, 6, 12];
 
@@ -27,6 +32,39 @@ export function Workspace({
   // Past chats load once, as soon as the person signs in, and stay loaded.
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const token = session.access_token;
+
+  // Goes up whenever a document is added, replaced, finished or deleted, so
+  // the open chat can reload and mark answers from older versions at once.
+  const [changes, setChanges] = useState(0);
+  const [reading, setReading] = useState(false);
+  const known = useRef<string | null>(null);
+  const seen = useCallback((documents: DocumentSummary[]) => {
+    const now = documents
+      .map(({ id, version }) => `${id}:${version?.number}:${version?.status}`)
+      .sort()
+      .join("|");
+    if (known.current !== null && known.current !== now)
+      setChanges((count) => count + 1);
+    known.current = now;
+    setReading(
+      documents.some(
+        ({ version }) =>
+          !version ||
+          version.status === "queued" ||
+          version.status === "processing",
+      ),
+    );
+  }, []);
+
+  // The documents page checks while files are read; elsewhere, this does.
+  useEffect(() => {
+    if (!reading || view === "documents") return;
+    const timer = setInterval(
+      () => void listDocuments(token).then(seen, () => {}),
+      3000,
+    );
+    return () => clearInterval(timer);
+  }, [reading, view, token, seen]);
 
   const loadChats = useCallback(async () => {
     for (const seconds of [...RETRY_SECONDS, null]) {
@@ -57,7 +95,10 @@ export function Workspace({
     if (view) return;
     let left = false;
     listDocuments(token)
-      .then((documents) => documents.length > 0)
+      .then((documents) => {
+        seen(documents);
+        return documents.length > 0;
+      })
       .catch(() => false)
       .then((any) => {
         if (!left) setView((now) => now ?? (any ? "chat" : "documents"));
@@ -65,7 +106,7 @@ export function Workspace({
     return () => {
       left = true;
     };
-  }, [token, view]);
+  }, [token, view, seen]);
 
   return (
     // overflow-clip: a page sliding in never adds a scroll bar for a moment.
@@ -95,6 +136,7 @@ export function Workspace({
             slot={view === "chat" ? slot : null}
             chats={chats}
             onChatsChange={loadChats}
+            documentChanges={changes}
             onWoken={() => setView("chat")}
             onNavigate={() => setMenu(false)}
             onAddDocuments={() => go("documents")}
@@ -103,7 +145,7 @@ export function Workspace({
       )}
       {view === "documents" && (
         <main className="arrive mx-auto w-full max-w-5xl min-w-0 px-5 py-10 sm:px-8 sm:py-12">
-          <Documents token={token} />
+          <Documents token={token} onDocuments={seen} />
         </main>
       )}
       {!view && <Waking />}

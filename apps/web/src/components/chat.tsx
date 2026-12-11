@@ -33,6 +33,7 @@ export function Chat({
   onNavigate,
   onAddDocuments,
   onWoken,
+  documentChanges,
 }: {
   token: string;
   /** The place in the sidebar for past chats. */
@@ -46,6 +47,8 @@ export function Chat({
   onAddDocuments: () => void;
   /** "Hi Chat" was heard, so the chat should be on screen. */
   onWoken: () => void;
+  /** Goes up each time a document is added, replaced or deleted. */
+  documentChanges: number;
 }) {
   const [current, setCurrent] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -95,6 +98,33 @@ export function Chat({
       if (visit.current === mine) setError((reason as Error).message);
     }
   }
+
+  // A document changed: reload the open chat quietly, so answers from an
+  // older version say so, and answers from a deleted one disappear.
+  const latest = useRef({ current, asking, onChatsChange });
+  latest.current = { current, asking, onChatsChange };
+  useEffect(() => {
+    if (documentChanges === 0) return;
+    const {
+      current: id,
+      asking: busy,
+      onChatsChange: reloadList,
+    } = latest.current;
+    void reloadList();
+    if (!id || busy) return;
+    const mine = visit.current;
+    getChat(token, id).then(
+      (loaded) => {
+        if (visit.current !== mine) return;
+        if (loaded.length === 0) startNew();
+        else setMessages(loaded);
+      },
+      // The whole chat was deleted with its document.
+      () => {
+        if (visit.current === mine) startNew();
+      },
+    );
+  }, [documentChanges, token]);
 
   async function rename(id: string, title: string) {
     await renameChat(token, id, title);

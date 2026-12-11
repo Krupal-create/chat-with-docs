@@ -39,7 +39,14 @@ function size(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function Documents({ token }: { token: string }) {
+export function Documents({
+  token,
+  onDocuments,
+}: {
+  token: string;
+  /** Hears about every change to the list, so the chat can catch up. */
+  onDocuments: (documents: DocumentSummary[]) => void;
+}) {
   const [documents, setDocuments] = useState<DocumentSummary[] | null>(null);
   const [error, setError] = useState("");
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -75,6 +82,12 @@ export function Documents({ token }: { token: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const tell = useRef(onDocuments);
+  tell.current = onDocuments;
+  useEffect(() => {
+    if (documents) tell.current(documents);
+  }, [documents]);
 
   // Check again while files are still being read.
   const reading = documents?.some(
