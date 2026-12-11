@@ -13,10 +13,13 @@ export function ProgressBar({
   value,
   label,
   className = "",
+  instant = false,
 }: {
   value: number;
   label: string;
   className?: string;
+  /** For a value that already changes smoothly, every frame. */
+  instant?: boolean;
 }) {
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
@@ -29,7 +32,7 @@ export function ProgressBar({
       className={`h-1.5 w-full overflow-hidden rounded-full bg-edge ${className}`}
     >
       <div
-        className="h-full rounded-full bg-signal transition-[width] duration-300 ease-out"
+        className={`h-full rounded-full bg-signal ${instant ? "" : "transition-[width] duration-300 ease-out"}`}
         style={{ width: `${percent}%` }}
       />
     </div>

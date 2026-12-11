@@ -1,7 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/button";
+import { CloseIcon, SearchIcon } from "@/components/icons";
 import { Popup } from "@/components/popup";
 import { Loading, ProgressBar } from "@/components/progress";
 import {
@@ -16,7 +23,8 @@ const MAX_MEGABYTES = 25;
 
 type Question = { id: number; file: File; existing: DocumentSummary };
 type Problem = { id: number; text: string };
-type Upload = { id: number; name: string; share: number };
+/** sent: how much of the file has reached the server, from 0 to 1. */
+type Upload = { id: number; name: string; sent: number; saved: boolean };
 
 let nextId = 0;
 
@@ -34,6 +42,8 @@ export function Documents({ token }: { token: string }) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [problems, setProblems] = useState<Problem[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [search, setSearch] = useState("");
+  const typed = useDeferredValue(search.trim().toLowerCase());
   const picker = useRef<HTMLInputElement>(null);
   // Set while picking a newer version of one document.
   const replacing = useRef<DocumentSummary | null>(null);
@@ -70,14 +80,20 @@ export function Documents({ token }: { token: string }) {
 
   async function upload(file: File, replaces?: string) {
     const id = nextId++;
-    setUploads((now) => [...now, { id, name: file.name, share: 0 }]);
-    try {
-      await uploadDocument(token, file, replaces, (share) =>
-        setUploads((now) =>
-          now.map((item) => (item.id === id ? { ...item, share } : item)),
-        ),
+    const change = (update: Partial<Upload>) =>
+      setUploads((now) =>
+        now.map((item) => (item.id === id ? { ...item, ...update } : item)),
       );
+    setUploads((now) => [
+      ...now,
+      { id, name: file.name, sent: 0, saved: false },
+    ]);
+    try {
+      await uploadDocument(token, file, replaces, (sent) => change({ sent }));
+      change({ sent: 1, saved: true });
       await load();
+      // Long enough to see the bar reach 100%.
+      await new Promise((done) => setTimeout(done, 700));
     } catch (reason) {
       addProblem(`${file.name}: ${(reason as Error).message}`);
     } finally {
@@ -175,21 +191,7 @@ export function Documents({ token }: { token: string }) {
       {uploads.length > 0 && (
         <ul aria-label="Uploads" className="mt-6 space-y-3">
           {uploads.map((item) => (
-            <li key={item.id} className="rounded-2xl border border-edge p-4">
-              <div className="flex items-baseline justify-between gap-4 text-sm">
-                <span className="truncate font-medium">{item.name}</span>
-                <span className="shrink-0 text-dusk tabular-nums">
-                  {item.share < 1
-                    ? `Uploading ${Math.round(item.share * 100)}%`
-                    : "Saving…"}
-                </span>
-              </div>
-              <ProgressBar
-                value={item.share}
-                label={`Uploading ${item.name}`}
-                className="mt-3"
-              />
-            </li>
+            <UploadRow key={item.id} upload={item} />
           ))}
         </ul>
       )}
@@ -231,15 +233,28 @@ export function Documents({ token }: { token: string }) {
         </div>
       )}
       {documents && documents.length > 0 && (
-        <ul className="mt-8 divide-y divide-edge">
-          {documents.map((doc) => (
-            <Row
-              key={doc.id}
-              doc={doc}
-              onReplace={() => pick(doc)}
-              onDelete={() => remove(doc.id)}
-            />
-          ))}
+        <Search
+          value={search}
+          onChange={setSearch}
+          found={
+            documents.filter((doc) => doc.title.toLowerCase().includes(typed))
+              .length
+          }
+          total={documents.length}
+        />
+      )}
+      {documents && documents.length > 0 && (
+        <ul className="mt-2 divide-y divide-edge">
+          {documents
+            .filter((doc) => doc.title.toLowerCase().includes(typed))
+            .map((doc) => (
+              <Row
+                key={doc.id}
+                doc={doc}
+                onReplace={() => pick(doc)}
+                onDelete={() => remove(doc.id)}
+              />
+            ))}
         </ul>
       )}
     </section>
@@ -356,4 +371,128 @@ function Status({ version }: { version: DocumentSummary["version"] }) {
     default:
       return <>Waiting to be read</>;
   }
+}
+
+/** The share of the bar for sending the file. Saving it fills the rest. */
+const SENDING = 0.8;
+
+/**
+ * One file on its way, with a bar that fills smoothly and its percentage.
+ * Small files arrive at once, so the bar moves at a steady pace instead of
+ * jumping, and keeps creeping while the server saves the file.
+ */
+function UploadRow({ upload }: { upload: Upload }) {
+  const [shown, setShown] = useState(0);
+  const latest = useRef(upload);
+  latest.current = upload;
+
+  useEffect(() => {
+    let frame = 0;
+    let before = performance.now();
+    let saving = 0; // seconds since the whole file was sent
+    const step = (now: number) => {
+      const seconds = Math.min(0.1, (now - before) / 1000);
+      before = now;
+      const { sent, saved } = latest.current;
+      if (sent >= 1) saving += seconds;
+      const goal = saved
+        ? 1
+        : sent < 1
+          ? sent * SENDING
+          : SENDING + (0.98 - SENDING) * (1 - Math.exp(-saving / 3));
+      setShown((value) =>
+        value >= goal
+          ? value
+          : Math.min(
+              goal,
+              value + Math.max(0.004, (goal - value) * seconds * 5),
+            ),
+      );
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  const percent = Math.floor(shown * 100);
+  const words =
+    percent >= 100 ? "Done" : shown < SENDING ? "Uploading" : "Saving";
+  return (
+    <li className="rounded-2xl border border-edge bg-night/60 p-4 backdrop-blur-md">
+      <div className="flex items-baseline justify-between gap-4 text-sm">
+        <span className="truncate font-medium">{upload.name}</span>
+        <span className="shrink-0 text-dusk tabular-nums">
+          {words} <span className="font-semibold text-chalk">{percent}%</span>
+        </span>
+      </div>
+      <ProgressBar
+        value={shown}
+        label={`Uploading ${upload.name}`}
+        className="mt-3"
+        instant
+      />
+    </li>
+  );
+}
+
+/** Finds a document by name, to upload a new version of it or delete it. */
+function Search({
+  value,
+  onChange,
+  found,
+  total,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  found: number;
+  total: number;
+}) {
+  const box = useRef<HTMLInputElement>(null);
+  return (
+    <div className="mt-10">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="relative w-full sm:max-w-sm">
+          <span className="pointer-events-none absolute top-1/2 left-4 z-10 -translate-y-1/2 text-dusk">
+            <SearchIcon />
+          </span>
+          <input
+            ref={box}
+            type="search"
+            value={value}
+            placeholder="Search your documents"
+            aria-label="Search your documents"
+            autoComplete="off"
+            className="h-12 w-full appearance-none rounded-full border border-edge bg-night/60 pr-12 pl-12 text-base backdrop-blur-md placeholder:text-dusk focus:border-signal focus:outline-2 focus:outline-signal [&::-webkit-search-cancel-button]:hidden"
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") onChange("");
+            }}
+          />
+          {value && (
+            <button
+              type="button"
+              aria-label="Clear the search"
+              className="absolute top-1/2 right-1.5 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-dusk transition-colors hover:bg-edge/60 hover:text-white focus-visible:outline-2 focus-visible:outline-signal"
+              onClick={() => {
+                onChange("");
+                box.current?.focus();
+              }}
+            >
+              <CloseIcon />
+            </button>
+          )}
+        </div>
+        <p aria-live="polite" className="text-sm text-dusk tabular-nums">
+          {value.trim()
+            ? `${found} of ${total} ${total === 1 ? "document" : "documents"}`
+            : `${total} ${total === 1 ? "document" : "documents"}`}
+        </p>
+      </div>
+      {value.trim() && found === 0 && (
+        <p className="mt-6 text-dusk">
+          No document has “{value.trim()}” in its name.
+        </p>
+      )}
+    </div>
+  );
 }

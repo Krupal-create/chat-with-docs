@@ -47,3 +47,10 @@ export const EyeOffIcon = icon(
 export const MenuIcon = icon(<path d="M4 7h16M4 12h16M4 17h16" />);
 
 export const CloseIcon = icon(<path d="M6 6l12 12M18 6 6 18" />);
+
+export const SearchIcon = icon(
+  <>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m16 16 4.5 4.5" />
+  </>,
+);

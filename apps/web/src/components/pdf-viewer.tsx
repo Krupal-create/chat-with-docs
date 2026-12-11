@@ -216,22 +216,31 @@ export function PdfViewer({
             {error}
           </p>
         ) : (
-          <div className="relative mx-auto w-fit shadow-2xl shadow-black/40">
-            <canvas ref={canvas} className="block rounded-sm bg-white" />
-            {boxes.map((box, index) => (
-              <span
-                key={index}
-                aria-hidden
-                className="mark-in pointer-events-none absolute rounded-[3px] bg-[#ffd84a]/60 mix-blend-multiply"
-                style={{ ...box, animationDelay: `${index * 60}ms` }}
-              />
-            ))}
-            {(drawing || !doc) && (
-              <div className="absolute inset-0 grid min-h-60 min-w-60 place-items-center">
-                <Spinner className="size-9 border-3" />
+          <>
+            {/* The page shows only once it is drawn: no blank sheet first. */}
+            <div
+              className={`relative mx-auto w-fit shadow-2xl shadow-black/40 transition-opacity duration-300 ${drawing ? "opacity-0" : ""}`}
+            >
+              <canvas ref={canvas} className="block rounded-sm bg-white" />
+              {boxes.map((box, index) => (
+                <span
+                  key={index}
+                  aria-hidden
+                  className="mark-in pointer-events-none absolute rounded-[3px] bg-[#ffd84a]/60 mix-blend-multiply"
+                  style={{ ...box, animationDelay: `${index * 60}ms` }}
+                />
+              ))}
+            </div>
+            {drawing && (
+              <div
+                role="status"
+                className="absolute inset-0 grid place-items-center"
+              >
+                <Spinner className="size-10 border-3" />
+                <span className="sr-only">Loading the page</span>
               </div>
             )}
-          </div>
+          </>
         )}
       </div>
 
