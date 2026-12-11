@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import { AnswerText } from "@/components/answer";
 import { Button } from "@/components/button";
+import { MicIcon, StopIcon } from "@/components/icons";
 import { Spinner } from "@/components/progress";
+import { recogniser, Voice } from "@/lib/voice";
 import {
   askQuestion,
   deleteChat,
@@ -22,6 +30,7 @@ export function Chat({
   onChatsChange,
   onNavigate,
   onAddDocuments,
+  onWoken,
 }: {
   token: string;
   /** The place in the sidebar for past chats. */
@@ -33,6 +42,8 @@ export function Chat({
   /** Closes the menu on a small screen. */
   onNavigate: () => void;
   onAddDocuments: () => void;
+  /** "Hi Chat" was heard, so the chat should be on screen. */
+  onWoken: () => void;
 }) {
   const [current, setCurrent] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -44,6 +55,11 @@ export function Chat({
   // Goes up each time another chat is opened, so a late reply to an earlier
   // one is never shown in the wrong place.
   const visit = useRef(0);
+  const voice = useVoice({
+    hearing: setDraft,
+    question: (text) => void ask(text, true),
+    woken: onWoken,
+  });
 
   useEffect(() => {
     if (messages.length > 0 || asking)
@@ -83,9 +99,13 @@ export function Chat({
     }
   }
 
-  async function ask() {
-    const question = draft.trim();
-    if (!question || asking) return;
+  /** Sends a question: the one typed, or one that was spoken. */
+  async function ask(spoken?: string, byVoice = false) {
+    const question = (spoken ?? draft).trim();
+    if (!question || asking) {
+      if (byVoice) void voice.answer("");
+      return;
+    }
     const mine = visit.current;
     setAsking(question);
     setDraft("");
@@ -96,7 +116,14 @@ export function Chat({
       if (visit.current !== mine) return;
       setCurrent(result.conversationId);
       setMessages(result.messages);
+      // A spoken question gets its answer read aloud.
+      if (byVoice)
+        void voice.answer(
+          result.messages.findLast((message) => message.role === "assistant")
+            ?.content ?? "",
+        );
     } catch (reason) {
+      if (byVoice) void voice.answer((reason as Error).message);
       if (visit.current !== mine) return;
       setError((reason as Error).message);
       setDraft(question); // so it can be sent again
@@ -184,7 +211,11 @@ export function Chat({
             <textarea
               ref={box}
               aria-label="Your question"
-              placeholder="Ask your documents"
+              placeholder={
+                voice.state === "listening"
+                  ? "Listening…"
+                  : "Ask your documents"
+              }
               rows={1}
               maxLength={LONGEST}
               value={draft}
@@ -202,6 +233,7 @@ export function Chat({
                 }
               }}
             />
+            {voice.supported && <MicButton voice={voice} />}
             <Button
               label="Ask"
               type="submit"
@@ -209,6 +241,7 @@ export function Chat({
               className="min-h-11 px-6"
             />
           </div>
+          {voice.supported && <VoiceBar voice={voice} />}
         </form>
       </main>
     </>
@@ -321,6 +354,132 @@ function PastChats({
             ))}
           </ul>
         </>
+      )}
+    </div>
+  );
+}
+
+type VoiceView = Voice & { supported: boolean };
+
+/** One voice helper for the chat, and a redraw whenever its state changes. */
+function useVoice(events: {
+  hearing: (text: string) => void;
+  question: (text: string) => void;
+  woken: () => void;
+}): VoiceView {
+  const latest = useRef(events);
+  latest.current = events;
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  const [voice] = useState(
+    () =>
+      new Voice({
+        change: redraw,
+        hearing: (text) => latest.current.hearing(text),
+        question: (text) => latest.current.question(text),
+        woken: () => latest.current.woken(),
+      }),
+  );
+  const supported = useSyncExternalStore(
+    () => () => {},
+    () => recogniser() !== null,
+    () => false,
+  );
+
+  // "Hi Chat" stays on between visits, once switched on.
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(WAKE_KEY) === "on") voice.setWake(true);
+    } catch {}
+    return () => voice.dispose();
+  }, [voice]);
+
+  return Object.assign(voice, { supported });
+}
+
+const WAKE_KEY = "voice-wake";
+
+/** Starts listening; while listening, sends; while speaking, stops. */
+function MicButton({ voice }: { voice: VoiceView }) {
+  const { state } = voice;
+  const label =
+    state === "listening"
+      ? "Send what you said"
+      : state === "speaking"
+        ? "Stop reading aloud"
+        : "Ask by voice";
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={state === "thinking"}
+      className={`relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal disabled:cursor-wait disabled:opacity-50 ${
+        state === "listening"
+          ? "bg-alarm text-night"
+          : state === "speaking"
+            ? "bg-signal/25 text-signal-soft ring-1 ring-signal/50"
+            : "text-dusk hover:bg-edge/60 hover:text-white"
+      }`}
+      onClick={() => voice.press()}
+    >
+      {state === "listening" && (
+        <span
+          aria-hidden
+          className="absolute inset-0 animate-ping rounded-full bg-alarm/40 motion-reduce:hidden"
+        />
+      )}
+      <span className="relative">
+        {state === "speaking" ? <StopIcon /> : <MicIcon />}
+      </span>
+    </button>
+  );
+}
+
+/** The "Hi Chat" switch, and what the voice helper is doing. */
+function VoiceBar({ voice }: { voice: VoiceView }) {
+  const status = voice.error
+    ? voice.error
+    : {
+        off: "",
+        waiting: "Listening for “Hi Chat”",
+        listening: "Listening. Pause for 2 seconds to send.",
+        thinking: "Finding the answer…",
+        speaking: "Reading the answer aloud",
+      }[voice.state];
+  return (
+    <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 px-3 text-sm text-dusk">
+      <label className="flex min-h-9 cursor-pointer items-center gap-2.5">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={voice.wake}
+          className="peer sr-only"
+          onChange={(event) => {
+            voice.setWake(event.target.checked);
+            try {
+              localStorage.setItem(
+                WAKE_KEY,
+                event.target.checked ? "on" : "off",
+              );
+            } catch {}
+          }}
+        />
+        <span
+          aria-hidden
+          className="relative h-6 w-10 rounded-full bg-edge transition-colors peer-checked:bg-signal peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-signal after:absolute after:top-1 after:left-1 after:size-4 after:rounded-full after:bg-chalk after:transition-transform peer-checked:after:translate-x-4"
+        />
+        Say “Hi Chat” to ask by voice
+      </label>
+      <span
+        role="status"
+        className={voice.error ? "text-alarm" : "text-chalk/80"}
+      >
+        {status}
+      </span>
+      {voice.wake && !voice.error && (
+        <span className="basis-full text-xs">
+          While this is on, your browser’s speech service hears the microphone.
+        </span>
       )}
     </div>
   );
