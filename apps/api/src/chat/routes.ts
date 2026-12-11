@@ -15,6 +15,8 @@ export type ChatTools = {
 const PASSAGES = 7;
 const PER_MINUTE = 6;
 
+const renameBody = z.object({ title: z.string().trim().min(1).max(80) });
+
 const askBody = z.object({
   question: z.string().trim().min(1).max(1000),
   conversationId: z.uuid().nullish(),
@@ -86,6 +88,20 @@ export function chatRoutes(
       : null;
     if (!messages) throw new HttpError(404, "That chat no longer exists.");
     res.json({ messages });
+  });
+
+  router.patch("/:id", async (req, res) => {
+    const { user } = res.locals as AuthLocals;
+    const id = z.uuid().safeParse(req.params.id);
+    const body = renameBody.safeParse(req.body);
+    if (!body.success)
+      throw new HttpError(400, "A chat name needs 1 to 80 characters.");
+    const renamed =
+      id.success && store
+        ? await store.renameConversation(user.id, id.data, body.data.title)
+        : false;
+    if (!renamed) throw new HttpError(404, "That chat no longer exists.");
+    res.json({ id: id.data, title: body.data.title });
   });
 
   router.delete("/:id", async (req, res) => {

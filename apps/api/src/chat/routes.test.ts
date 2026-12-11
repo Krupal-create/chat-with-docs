@@ -135,4 +135,36 @@ describe("chat", () => {
       .set("Authorization", "Bearer ben");
     expect(t.store.deleteConversation).toHaveBeenCalledWith("ben-id", OTHER);
   });
+
+  it("renames a chat as the signed-in person", async () => {
+    const res = await request(t.app)
+      .patch(`/api/chats/${OTHER}`)
+      .set("Authorization", "Bearer ben")
+      .send({ title: "  Rent questions  " });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: OTHER, title: "Rent questions" });
+    expect(t.store.renameConversation).toHaveBeenCalledWith(
+      "ben-id",
+      OTHER,
+      "Rent questions",
+    );
+  });
+
+  it("refuses an empty chat name", async () => {
+    const res = await request(t.app)
+      .patch(`/api/chats/${OTHER}`)
+      .set("Authorization", "Bearer ben")
+      .send({ title: "   " });
+    expect(res.status).toBe(400);
+    expect(t.store.renameConversation).not.toHaveBeenCalled();
+  });
+
+  it("can't rename someone else's chat", async () => {
+    t.store.renameConversation.mockResolvedValueOnce(false);
+    const res = await request(t.app)
+      .patch(`/api/chats/${OTHER}`)
+      .set("Authorization", "Bearer ben")
+      .send({ title: "Mine now" });
+    expect(res.status).toBe(404);
+  });
 });

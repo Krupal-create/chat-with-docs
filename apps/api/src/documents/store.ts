@@ -247,6 +247,18 @@ export function createStore(config: Config) {
       return id;
     },
 
+    /** Renames one of the person's chats. False if they have no such chat. */
+    async renameConversation(userId: string, id: string, title: string) {
+      const { data, error } = await db
+        .from("conversations")
+        .update({ title })
+        .eq("id", id)
+        .eq("user_id", userId)
+        .select("id");
+      check("Rename chat", error);
+      return (data ?? []).length > 0;
+    },
+
     async deleteConversation(userId: string, id: string) {
       const { error } = await db
         .from("conversations")
@@ -381,6 +393,7 @@ type ForPeople =
   | "fileLink"
   | "readFile"
   | "saveExchange"
+  | "renameConversation"
   | "deleteConversation";
 export type PeopleStore = Pick<Store, ForPeople>;
 export type WorkerStore = Omit<Store, ForPeople>;

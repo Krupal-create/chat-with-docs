@@ -25,5 +25,8 @@ export const fakeStore = () => ({
   readFile: vi.fn<PeopleStore["readFile"]>(async () => Buffer.from("%PDF")),
   fileLink: vi.fn<PeopleStore["fileLink"]>(async () => "https://file.example"),
   saveExchange: vi.fn<PeopleStore["saveExchange"]>(async () => ID),
+  renameConversation: vi.fn<PeopleStore["renameConversation"]>(
+    async () => true,
+  ),
   deleteConversation: vi.fn<PeopleStore["deleteConversation"]>(async () => {}),
 });
