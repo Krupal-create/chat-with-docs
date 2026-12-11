@@ -20,6 +20,7 @@ import {
 
 const ACCEPT = ".pdf,.docx,.txt,.md,.csv";
 const MAX_MEGABYTES = 25;
+const PER_PAGE = 5;
 
 type Question = { id: number; file: File; existing: DocumentSummary };
 type Problem = { id: number; text: string };
@@ -44,6 +45,16 @@ export function Documents({ token }: { token: string }) {
   const [dragging, setDragging] = useState(false);
   const [search, setSearch] = useState("");
   const typed = useDeferredValue(search.trim().toLowerCase());
+  const [page, setPage] = useState(1);
+  const matching =
+    documents?.filter((doc) => doc.title.toLowerCase().includes(typed)) ?? [];
+  const pages = Math.max(1, Math.ceil(matching.length / PER_PAGE));
+  // After a delete or a new search, stay on a page that still exists.
+  const shownPage = Math.min(page, pages);
+  const onPage = matching.slice(
+    (shownPage - 1) * PER_PAGE,
+    shownPage * PER_PAGE,
+  );
   const picker = useRef<HTMLInputElement>(null);
   const addFilesRef = useRef<(files: File[]) => void>(() => {});
   // Set while picking a newer version of one document.
@@ -270,27 +281,35 @@ export function Documents({ token }: { token: string }) {
       {documents && documents.length > 0 && (
         <Search
           value={search}
-          onChange={setSearch}
-          found={
-            documents.filter((doc) => doc.title.toLowerCase().includes(typed))
-              .length
-          }
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          found={matching.length}
           total={documents.length}
         />
       )}
       {documents && documents.length > 0 && (
         <ul className="mt-2 divide-y divide-edge">
-          {documents
-            .filter((doc) => doc.title.toLowerCase().includes(typed))
-            .map((doc) => (
-              <Row
-                key={doc.id}
-                doc={doc}
-                onReplace={() => pick(doc)}
-                onDelete={() => remove(doc.id)}
-              />
-            ))}
+          {onPage.map((doc) => (
+            <Row
+              key={doc.id}
+              doc={doc}
+              onReplace={() => pick(doc)}
+              onDelete={() => remove(doc.id)}
+            />
+          ))}
         </ul>
+      )}
+      {pages > 1 && (
+        <Pages
+          page={shownPage}
+          pages={pages}
+          first={(shownPage - 1) * PER_PAGE + 1}
+          last={Math.min(shownPage * PER_PAGE, matching.length)}
+          total={matching.length}
+          onChange={setPage}
+        />
       )}
     </section>
   );
@@ -409,14 +428,12 @@ function Status({ version }: { version: DocumentSummary["version"] }) {
         <span
           className={`${PILL} bg-emerald-400/15 text-emerald-300 ring-emerald-400/35`}
         >
-          <span className="size-1.5 rounded-full bg-emerald-300" />
           Ready
         </span>
       );
     case "failed":
       return (
         <span className={`${PILL} bg-alarm/15 text-alarm ring-alarm/35`}>
-          <span className="size-1.5 rounded-full bg-alarm" />
           Can’t be used
         </span>
       );
@@ -425,7 +442,6 @@ function Status({ version }: { version: DocumentSummary["version"] }) {
         <span
           className={`${PILL} bg-amber-300/15 text-amber-200 ring-amber-300/35`}
         >
-          <span className="size-1.5 animate-pulse rounded-full bg-amber-300" />
           Being read now
         </span>
       );
@@ -434,7 +450,6 @@ function Status({ version }: { version: DocumentSummary["version"] }) {
         <span
           className={`${PILL} bg-signal/15 text-signal-soft ring-signal/35`}
         >
-          <span className="size-1.5 animate-pulse rounded-full bg-signal-soft" />
           Waiting to be read
         </span>
       );
@@ -562,5 +577,62 @@ function Search({
         </p>
       )}
     </div>
+  );
+}
+
+/** Moves between pages of documents. */
+function Pages({
+  page,
+  pages,
+  first,
+  last,
+  total,
+  onChange,
+}: {
+  page: number;
+  pages: number;
+  first: number;
+  last: number;
+  total: number;
+  onChange: (page: number) => void;
+}) {
+  return (
+    <nav
+      aria-label="Pages of documents"
+      className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-edge pt-6"
+    >
+      <p className="text-sm text-dusk tabular-nums">
+        {first}–{last} of {total}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          label="Previous"
+          look="outline"
+          className="min-h-11 px-4 text-sm"
+          disabled={page <= 1}
+          onClick={() => onChange(page - 1)}
+        />
+        {Array.from({ length: pages }, (_, index) => index + 1).map(
+          (number) => (
+            <button
+              key={number}
+              aria-label={`Page ${number}`}
+              aria-current={number === page ? "page" : undefined}
+              className="grid size-11 cursor-pointer place-items-center rounded-full text-sm font-semibold text-dusk tabular-nums transition-colors hover:bg-edge/60 hover:text-white focus-visible:outline-2 focus-visible:outline-signal aria-[current]:bg-signal aria-[current]:text-white"
+              onClick={() => onChange(number)}
+            >
+              {number}
+            </button>
+          ),
+        )}
+        <Button
+          label="Next"
+          look="outline"
+          className="min-h-11 px-4 text-sm"
+          disabled={page >= pages}
+          onClick={() => onChange(page + 1)}
+        />
+      </div>
+    </nav>
   );
 }
