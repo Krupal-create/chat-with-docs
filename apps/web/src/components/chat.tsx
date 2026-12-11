@@ -260,11 +260,12 @@ function PastChats({
 }) {
   const [shown, setShown] = useState(true);
   return (
-    <div className="px-1 pt-2 pb-1 lg:pt-1">
+    // New chat stays put; only the list of past chats scrolls.
+    <div className="flex min-h-0 flex-1 flex-col px-1 pt-2 pb-1 lg:pt-1">
       <Button
         label="New chat"
         look="outline"
-        className="min-h-11 w-full px-5"
+        className="min-h-11 w-full shrink-0 px-5"
         onClick={onNew}
       />
       {!chats && (
@@ -277,15 +278,26 @@ function PastChats({
         </p>
       )}
       {chats && chats.length > 0 && (
-        <details
-          className="mt-3"
-          open={shown}
-          onToggle={(event) => setShown(event.currentTarget.open)}
-        >
-          <summary className="cursor-pointer px-2 py-2.5 text-sm font-semibold text-dusk transition-colors hover:text-white">
+        <>
+          <button
+            aria-expanded={shown}
+            aria-controls="past-chats"
+            className="mt-3 flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-2.5 text-left text-sm font-semibold text-dusk transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-signal"
+            onClick={() => setShown(!shown)}
+          >
+            <span
+              aria-hidden
+              className={`text-[0.6rem] transition-transform duration-200 ${shown ? "rotate-90" : ""}`}
+            >
+              ▶
+            </span>
             Past chats ({chats.length})
-          </summary>
-          <ul className="mt-1 space-y-1">
+          </button>
+          <ul
+            id="past-chats"
+            hidden={!shown}
+            className="-mr-2 min-h-0 flex-1 space-y-1 overflow-y-auto pr-2 [scrollbar-width:thin]"
+          >
             {chats.map((chat) => (
               <li
                 key={chat.id}
@@ -308,7 +320,7 @@ function PastChats({
               </li>
             ))}
           </ul>
-        </details>
+        </>
       )}
     </div>
   );

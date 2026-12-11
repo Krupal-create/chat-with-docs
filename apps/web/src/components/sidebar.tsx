@@ -73,13 +73,13 @@ export function Sidebar({
   return (
     <>
       {/* On a phone or tablet: the brand, and a button that opens the menu. */}
-      <div className="sticky top-0 z-[60] flex h-16 items-center gap-3 border-b border-white/10 bg-night/60 px-3 backdrop-blur-xl lg:hidden">
+      <div className="sticky top-0 z-[60] flex h-16 items-center gap-2 border-b border-white/10 bg-night/60 pr-4 pl-2 backdrop-blur-xl sm:pl-4 lg:hidden">
         <button
           ref={opener}
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           aria-controls="menu"
-          className={`group relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl ring-1 transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-signal ${open ? "bg-signal ring-signal" : "bg-white/5 ring-white/15 hover:bg-white/10"}`}
+          className="relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-chalk focus-visible:outline-2 focus-visible:outline-signal"
           onClick={() => onOpen(!open)}
         >
           {/* Three lines that fold into a cross. */}
@@ -127,7 +127,7 @@ export function Sidebar({
         </div>
         <div
           ref={slot}
-          className="menu-item mt-8 min-h-0 flex-1 overflow-y-auto"
+          className="menu-item mt-8 flex min-h-0 flex-1 flex-col"
         />
         <div className="menu-item mt-5">
           <div className="glass flex items-center gap-3 rounded-2xl p-3">
