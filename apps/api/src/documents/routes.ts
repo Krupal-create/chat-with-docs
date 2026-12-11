@@ -72,6 +72,16 @@ export function documentRoutes(
     res.json({ url: await need(store).fileLink(path) });
   });
 
+  // The file itself, so the app can show the quoted words highlighted.
+  router.get("/:id/content", async (req, res) => {
+    const { token } = res.locals as AuthLocals;
+    const id = idParam.safeParse(req.params.id);
+    const path = id.success ? await backend.findFile(token, id.data) : null;
+    if (!path) throw new HttpError(404, "That document no longer exists.");
+    const data = await need(store).readFile(path);
+    res.set("Content-Type", "application/octet-stream").send(data);
+  });
+
   router.delete("/:id", async (req, res) => {
     const { user } = res.locals as AuthLocals;
     const id = idParam.safeParse(req.params.id);

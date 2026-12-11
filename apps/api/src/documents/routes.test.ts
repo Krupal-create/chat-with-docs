@@ -94,6 +94,29 @@ describe("opening a file", () => {
     expect(store.fileLink).toHaveBeenCalledWith("anna-id/d/v");
   });
 
+  it("sends its owner the file", async () => {
+    const res = await request(app)
+      .get(`/api/documents/${ID}/content`)
+      .set("Authorization", "Bearer anna")
+      .buffer(true)
+      .parse((r, done) => {
+        const parts: Buffer[] = [];
+        r.on("data", (part: Buffer) => parts.push(part));
+        r.on("end", () => done(null, Buffer.concat(parts)));
+      });
+    expect(res.status).toBe(200);
+    expect(String(res.body)).toBe("%PDF");
+    expect(store.readFile).toHaveBeenCalledWith("anna-id/d/v");
+  });
+
+  it("sends nobody else the file", async () => {
+    const res = await request(app)
+      .get(`/api/documents/${ID}/content`)
+      .set("Authorization", "Bearer ben");
+    expect(res.status).toBe(404);
+    expect(store.readFile).not.toHaveBeenCalled();
+  });
+
   it("gives nobody else one", async () => {
     expect((await open("ben")).status).toBe(404);
     expect(store.fileLink).not.toHaveBeenCalled();

@@ -172,6 +172,13 @@ export function createStore(config: Config) {
       await removeFiles().catch(() => {});
     },
 
+    /** The contents of a stored file. */
+    async readFile(storagePath: string): Promise<Buffer> {
+      const { data, error } = await files().download(storagePath);
+      check("Read file", error);
+      return Buffer.from(await data!.arrayBuffer());
+    },
+
     /** A link to a file that works for one minute. */
     async fileLink(storagePath: string): Promise<string> {
       const { data, error } = await files().createSignedUrl(storagePath, 60);
@@ -372,6 +379,7 @@ type ForPeople =
   | "upload"
   | "deleteDocument"
   | "fileLink"
+  | "readFile"
   | "saveExchange"
   | "deleteConversation";
 export type PeopleStore = Pick<Store, ForPeople>;
