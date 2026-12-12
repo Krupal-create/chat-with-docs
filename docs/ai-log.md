@@ -2,7 +2,25 @@
 
 Tool used: Claude. Standing rules are in [`CLAUDE.md`](../CLAUDE.md).
 
-## Prompts to Claude (building the app)
+## How I worked with the AI
+
+- **Standing rules first.** [`CLAUDE.md`](../CLAUDE.md) turns the brief into
+  rules the AI follows on every task: no answer beats a wrong one, documents
+  stay private, only the latest version is searched, tables keep their
+  headers, documents are untrusted, and deleted means gone. It also requires
+  tests and a README update after every change, and says to change only what
+  was asked.
+- **Small steps, one feature per request:** requirements, stack, setup, login,
+  upload, chat with sources, deploy, testing, then the interface.
+- **Clear limits:** any database change as one copy-paste SQL query, no
+  secrets in the repo, and no ready-made chat-with-documents template.
+- **Checked, not trusted:** each feature was tried on the live site, with
+  files made on purpose to trip it up. The mistakes caught along the way are
+  written up below, in "Where the AI was wrong".
+- **Refused when needed:** when I asked for copies of other companies'
+  websites, the AI built original designs instead.
+
+## The prompts as typed
 
 Quotes are copied as typed. Lines without quotes summarise a longer message.
 
